@@ -43,11 +43,21 @@ Club events
 - Screens:
   1. Login / Register screen
   2. Upcoming Events list screen
-  3. Event Details & Registration screen
-  4. Organizer Event Management screen
+  3. Event details and member registration actions, shown in the events list
+  4. Organizer event management actions, shown in the events list and event forms
 
 ## Architecture
 A request for signing up for an event (`POST /events/:id/signup`) flows through the layers as follows:
+
+| Screen | Where it renders | Why | While data travels |
+| --- | --- | --- | --- |
+| Login (`/login`) | Server | The route returns a small HTML form and can include a server-generated error message. | There is no app loading state; on navigation or form submission, the browser waits for the server response. |
+| Register (`/register`) | Server | The route returns the registration form; account creation and the resulting redirect happen on the server. | There is no app loading state; after submit, the browser waits for the response and redirect. |
+| Upcoming events, event details and member registration (`/events`) | Server | The route waits for both the event list and the signed-in user's registrations, then renders the event cards and the correct actions from current database state. | No page content or loading indicator is rendered by this route until those reads finish; the browser waits for the HTML response. An empty list renders “No upcoming events available.” |
+| Organizer event management (`/events`, `/events/new`) | Server | Owner-specific actions are included in the server-rendered event list, and the create form is returned as HTML without a client data request. | The list waits for its database reads before rendering. The create form has no initial data request or loading state; submitting it navigates and waits for the server response. |
+| Edit event (`/events/:id/edit`) | Server-delivered shell, then browser | The browser fetches the event after the page arrives, so it can keep a real loading state visible while fetching and switch to the populated form without first waiting for the event data. | “Loading event details...” is shown while `GET /api/events/:id` is pending; success shows the form and a failed request shows an error. The empty-state markup exists, but a missing event currently returns 404 and is handled as an error instead. |
+
+Event details and organizer management are not separate pages in this implementation: event details and member actions are part of `/events`, and organizer actions appear there or on the create/edit forms. Only the edit screen makes a client-side request after its HTML arrives. The observed Network HAR covers login, the events page, and signup/cancel form submissions; it does not demonstrate all four UI states or the edit screen's loading request.
 
 **Forward Request Path:**
 1. **Route Handler:** `src/routes/events.js` (receives the HTTP POST request, validates session authentication, and invokes `eventService.signupForEvent`).
