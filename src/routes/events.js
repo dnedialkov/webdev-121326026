@@ -76,7 +76,7 @@ router.get('/events', async (req, res) => {
         } else if (req.session.user.role === 'organizer' && isOwner) {
           actionButton = `
             <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
-              <a href="/events/${event.id}/edit" class="btn" style="background: #17a2b8;">Edit Event</a>
+              <a href="/events/${event.id}/edit" class="btn" style="background: #0c7489;">Edit Event</a>
               <form action="/events/${event.id}/delete" method="POST" style="margin: 0;">
                 <button type="submit" class="btn btn-danger" onclick="return confirm('Are you sure you want to delete this event?');">Delete Event</button>
               </form>

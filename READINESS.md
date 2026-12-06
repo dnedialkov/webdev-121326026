@@ -7,7 +7,7 @@
 ## 2. Environment variables
 
 - The app reads `PORT`, `DATABASE_URL`, `SESSION_SECRET`, `PUBLIC_BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`, and `MODEL_NAME`. `.env.example` also lists `MCP_TOKEN`, but the MCP server does not read it.
-- `PORT`, `DATABASE_URL`, and `SESSION_SECRET` have code defaults. The default session secret is `dev-secret-key`; production must set a private `SESSION_SECRET`.
+- `PORT` and `DATABASE_URL` have code defaults. `SESSION_SECRET` is set to a private value in Render and is therefore not using the local `dev-secret-key` fallback. The fallback is retained only for local or misconfigured deployments.
 - How I checked: ran `rg -n 'process\.env\.' src mcp-server` and compared the results with `.env.example`.
 
 ## 3. What happens when things fail
@@ -19,8 +19,8 @@
 ## 4. Four states of one screen
 
 - The Edit Event page has a loading message, a populated form, and an error message in its browser-side code. It also contains empty-state markup, but that state is not reached for a missing event: the API returns 404 and the page handles every non-2xx response as an error.
-- Three supplied screenshots are available in the evidence section below: login, organizer events, and member events. They do not show loading, empty, error and success states of the Edit Event screen.
-- How I checked: read `src/views/edit-event.html` and `src/routes/events.js`; searched the supplied HAR for requests to `/api/events/`; reviewed the supplied login and events screenshots.
+- Supplied captures now show Edit Event loading while its request is pending on throttled 3G and a readable 404 error. Separate events-page captures show success after signup/cancellation. There is still no empty-state screenshot, and the four states are not demonstrated on one screen; the edit page handles a missing event as an error rather than showing its empty markup.
+- How I checked: read `src/views/edit-event.html` and `src/routes/events.js`; reviewed `docs/ui/edit-loading-3g.png`, `docs/ui/edit-error-404.png`, and the events success captures.
 
 ## 5. Request waterfall
 
@@ -32,24 +32,22 @@
 
 - Event update and deletion require a signed-in session in the route and check event ownership in `eventService`. Signup and cancellation use the signed-in user's ID.
 - Public registration accepts `role` from the request and passes it to user creation; the registration page offers `organizer`. An unauthenticated visitor can therefore create an organizer account.
-- If `SESSION_SECRET` is absent, the server uses the repository-visible value `dev-secret-key`; this is unsafe for a deployed app.
-- How I checked: traced `POST /register`, event mutation routes, and their service calls in `src/routes/auth.js`, `src/routes/events.js`, `src/services/authService.js`, and `src/services/eventService.js`; checked the session setup in `src/server.js`.
+- Render has a private `SESSION_SECRET` configured with a value different from the repository fallback. As a result, production sessions use the configured secret. If `SESSION_SECRET` were absent, the server would use the repository-visible `dev-secret-key` fallback.
+- How I checked: confirmed the deployed Render environment configuration from the deployment settings and checked the session setup in `src/server.js`; traced `POST /register`, event mutation routes, and their service calls in `src/routes/auth.js`, `src/routes/events.js`, `src/services/authService.js`, and `src/services/eventService.js`.
 
 ## 7. Known gaps, ranked by risk
 
 1. **Public organizer self-registration.** `POST /register` trusts a client-supplied role, allowing an unauthenticated person to create an organizer account.
    - How I checked: inspected `src/views/register.html`, `src/routes/auth.js`, and `src/services/authService.js`.
-2. **Unsafe production session-secret fallback.** If deployment configuration omits `SESSION_SECRET`, sessions use the fixed `dev-secret-key`.
-   - How I checked: inspected the session configuration in `src/server.js` and the variable list in `.env.example`.
-3. **MCP user identity is hard-coded.** The server uses a fixed member identity and does not read `MCP_TOKEN`; the MCP tools therefore do not authenticate the caller or carry the caller's actual role.
+2. **MCP user identity is hard-coded.** The server uses a fixed member identity and does not read `MCP_TOKEN`; the MCP tools therefore do not authenticate the caller or carry the caller's actual role.
    - How I checked: searched for `MCP_TOKEN` and read `mcp-server/server.js`; its `currentUser` is initialized in code.
-4. **The requested four states are not yet demonstrated on one screen.** The Edit Event page's empty state is effectively unreachable for a missing event, and the events list waits for database reads on the server without an in-page loading indicator.
+3. **The requested four states are not yet demonstrated on one screen.** The Edit Event page's empty state is effectively unreachable for a missing event, and the events list waits for database reads on the server without an in-page loading indicator.
    - How I checked: inspected `src/views/edit-event.html`, `src/routes/events.js`, and the supplied HAR; the capture has no edit-page API request.
-5. **The model helper is not wired into the event flow.** The helper exists and has tests, but no application route calls it, so users do not receive its generated summary or fallback.
+4. **The model helper is not wired into the event flow.** The helper exists and has tests, but no application route calls it, so users do not receive its generated summary or fallback.
    - How I checked: ran `rg -n 'generateEventSummary' src`; references are in the service and its tests, not in a route.
-6. **The UI checklist and screenshot evidence are not complete.** Most items in `docs/UI.md` remain unticked because the live pages could not be visually exercised for every viewport and interaction state. Only the login labels and title/lang markup are verified in source and live HTML. The supplied screenshots show login, organizer events and member events, but not the Edit Event screen's loading, empty, error and success states or the model thinking/failure states; the dark-mode decision is still open.
+5. **The UI checklist and screenshot evidence are not complete.** Captures cover 380/768/1280 px events views, loading and 404 error on Edit Event, success on the events page, keyboard focus, and light/dark mode. The four states are not shown on one screen and there is no empty-state capture. Event-action and form button colors now meet 4.5:1 contrast against white based on WCAG 2 calculations; the shared stylesheet gives buttons and button-like links a 44 px minimum height. The existing Chrome DevTools capture predates these fixes and needs a fresh measurement after deployment. The model thinking/failure/suggestion states remain unavailable because the model helper is not wired into the UI. Dark mode is implemented and documented.
    - Next step: open the live site in a browser, test each checklist item at the stated viewport sizes and interaction states, capture the required screenshots in `docs/ui/`, and update the checklist only for behaviors you can demonstrate.
-   - How I checked: ran `node checks/ex4.mjs`, fetched the live `/login` HTML with `curl`, inspected `src/views/*.html`, reviewed the supplied screenshots, and added them under `docs/ui/`. The live `/health` endpoint responds, but HTTP/HAR evidence alone does not show all rendered UI states.
+   - How I checked: ran `node checks/ex4.mjs`, fetched the live `/login` HTML with `curl`, inspected `src/views/*.html` and `src/public/theme.css`, calculated button color contrast ratios, reviewed the supplied screenshots, and added them under `docs/ui/`. The live `/health` endpoint responds, but HTTP/HAR evidence alone does not show all rendered UI states.
 
 ## 8. Model feature
 
