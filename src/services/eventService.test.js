@@ -256,5 +256,12 @@ test('event summary uses fake model output and falls back on API errors', async 
       tags: ['fallback', 'default', 'heuristic'],
       source: 'fallback'
     });
+
+    const failedWithNonError = async () => { throw 'network unavailable'; };
+    assert.deepEqual(await eventService.generateEventSummary('Title', 'Description', failedWithNonError), {
+      summary: 'Description',
+      tags: ['fallback', 'default', 'heuristic'],
+      source: 'fallback'
+    });
   });
 });
