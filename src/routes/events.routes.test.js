@@ -34,6 +34,68 @@ async function sendForm(baseUrl, path, cookie, fields) {
   });
 }
 
+test('model summary endpoint requires an organizer and returns AI or fallback suggestions', async (t) => {
+  const baseUrl = await startServer(t);
+  const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const generateSummary = t.mock.method(eventService, 'generateEventSummary', async () => ({
+    summary: 'A polished workshop description',
+    tags: ['ai', 'polished'],
+    source: 'ai'
+  }));
+
+  const memberCookie = await signIn(baseUrl, authenticate, {
+    id: 7,
+    email: 'member@example.com',
+    role: 'member'
+  });
+  const organizerCookie = await signIn(baseUrl, authenticate, {
+    id: 9,
+    email: 'organizer@example.com',
+    role: 'organizer'
+  });
+
+  const forbidden = await sendForm(baseUrl, '/api/events/generate-summary', memberCookie, {
+    title: 'Workshop',
+    description: 'Details'
+  });
+  assert.equal(forbidden.status, 403);
+
+  const missingTitle = await sendForm(baseUrl, '/api/events/generate-summary', organizerCookie, {
+    description: 'Details'
+  });
+  assert.equal(missingTitle.status, 400);
+
+  const aiResponse = await sendForm(baseUrl, '/api/events/generate-summary', organizerCookie, {
+    title: 'Workshop',
+    description: 'Details'
+  });
+  assert.equal(aiResponse.status, 200);
+  assert.deepEqual(await aiResponse.json(), {
+    summary: 'A polished workshop description',
+    tags: ['ai', 'polished'],
+    source: 'ai',
+    message: null
+  });
+  assert.deepEqual(generateSummary.mock.calls[0].arguments, ['Workshop', 'Details']);
+
+  generateSummary.mock.mockImplementation(async () => ({
+    summary: 'Details',
+    tags: ['fallback', 'default', 'heuristic'],
+    source: 'fallback'
+  }));
+  const fallbackResponse = await sendForm(baseUrl, '/api/events/generate-summary', organizerCookie, {
+    title: 'Workshop',
+    description: 'Details'
+  });
+  assert.equal(fallbackResponse.status, 200);
+  assert.deepEqual(await fallbackResponse.json(), {
+    summary: 'Details',
+    tags: ['fallback', 'default', 'heuristic'],
+    source: 'fallback',
+    message: 'AI service temporarily unavailable'
+  });
+});
+
 test('event pages enforce access and render member, organizer, and empty event lists', async (t) => {
   const baseUrl = await startServer(t);
   const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
@@ -86,7 +148,10 @@ test('event pages enforce access and render member, organizer, and empty event l
   assert.equal((await fetch(`${baseUrl}/events/1/edit`, { headers: { Cookie: organizerCookie } })).status, 200);
 
   listEvents.mock.mockImplementation(async () => []);
-  assert.match(await (await fetch(`${baseUrl}/events`, { headers: { Cookie: memberCookie } })).text(), /No upcoming events available/);
+  const memberEmptyPage = await fetch(`${baseUrl}/events`, { headers: { Cookie: memberCookie } });
+  assert.match(await memberEmptyPage.text(), /No upcoming events yet\. Check back soon for new events\./);
+  const organizerEmptyPage = await fetch(`${baseUrl}/events`, { headers: { Cookie: organizerCookie } });
+  assert.match(await organizerEmptyPage.text(), /No upcoming events\. Use Create New Event to publish one\./);
 
   listEvents.mock.mockImplementation(async () => { throw new Error('list failed'); });
   t.mock.method(console, 'error', () => {});

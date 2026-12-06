@@ -1,5 +1,14 @@
 :root {
     color-scheme: light;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --font-size-sm: 0.9rem;
+    --font-size-base: 1rem;
+    --font-size-lg: 1.25rem;
+    --font-size-xl: 1.5rem;
 }
 
 :root[data-theme="dark"] {
@@ -20,12 +29,12 @@ a.btn,
     z-index: 1000;
     min-width: 44px;
     min-height: 44px;
-    padding: 0.65rem 0.8rem;
+    padding: var(--space-3) var(--space-4);
     border: 1px solid #b7bec7;
     border-radius: 999px;
     background: #fff;
     color: #24292e;
-    font: 700 0.9rem system-ui, sans-serif;
+    font: 700 var(--font-size-sm) system-ui, sans-serif;
     cursor: pointer;
 }
 

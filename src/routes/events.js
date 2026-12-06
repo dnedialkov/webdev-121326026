@@ -35,7 +35,7 @@ router.get('/events', async (req, res) => {
     let organizerActionsHtml = '';
     if (req.session.user.role === 'organizer') {
       organizerActionsHtml = `
-        <div style="margin-bottom: 1.5rem;">
+        <div style="margin-bottom: var(--space-6);">
           <a href="/events/new" class="btn btn-success">+ Create New Event</a>
         </div>
       `;
@@ -44,7 +44,10 @@ router.get('/events', async (req, res) => {
 
     let eventsListHtml = '';
     if (events.length === 0) {
-      eventsListHtml = '<p>No upcoming events available.</p>';
+      const emptyStateMessage = req.session.user.role === 'organizer'
+        ? 'No upcoming events. Use Create New Event to publish one.'
+        : 'No upcoming events yet. Check back soon for new events.';
+      eventsListHtml = `<p>${emptyStateMessage}</p>`;
     } else {
       eventsListHtml = events.map(event => {
         const isRegistered = userRegistrations.has(event.id);
@@ -56,26 +59,26 @@ router.get('/events', async (req, res) => {
         if (req.session.user.role === 'member') {
           if (isRegistered) {
             actionButton = `
-              <form action="/events/${event.id}/cancel" method="POST" style="margin-top: 1rem;">
+              <form action="/events/${event.id}/cancel" method="POST" style="margin-top: var(--space-4);">
                 <button type="submit" class="btn btn-danger">Cancel registration</button>
               </form>
             `;
           } else if (isFull) {
             actionButton = `
-              <div style="margin-top: 1rem;">
+              <div style="margin-top: var(--space-4);">
                 <button type="button" class="btn btn-disabled" disabled>Event Full</button>
               </div>
             `;
           } else {
             actionButton = `
-              <form action="/events/${event.id}/signup" method="POST" style="margin-top: 1rem;">
+              <form action="/events/${event.id}/signup" method="POST" style="margin-top: var(--space-4);">
                 <button type="submit" class="btn btn-success">Sign Up</button>
               </form>
             `;
           }
         } else if (req.session.user.role === 'organizer' && isOwner) {
           actionButton = `
-            <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+            <div style="display: flex; gap: var(--space-2); margin-top: var(--space-4);">
               <a href="/events/${event.id}/edit" class="btn" style="background: #0c7489;">Edit Event</a>
               <form action="/events/${event.id}/delete" method="POST" style="margin: 0;">
                 <button type="submit" class="btn btn-danger" onclick="return confirm('Are you sure you want to delete this event?');">Delete Event</button>
@@ -138,6 +141,42 @@ router.get('/api/events/:id', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+router.post('/api/events/generate-summary', async (req, res) => {
+  if (!req.session || !req.session.user || req.session.user.role !== 'organizer') {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+
+  const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+  const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
+  if (!title) {
+    return res.status(400).json({ error: 'Event title is required' });
+  }
+
+  try {
+    const suggestion = await eventService.generateEventSummary(title, description);
+    const summary = typeof suggestion.summary === 'string' && suggestion.summary.trim()
+      ? suggestion.summary.trim()
+      : description || title;
+
+    res.json({
+      summary,
+      tags: Array.isArray(suggestion.tags) ? suggestion.tags : [],
+      source: suggestion.source === 'ai' ? 'ai' : 'fallback',
+      message: suggestion.source === 'fallback'
+        ? 'AI service temporarily unavailable'
+        : null
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      summary: description || title,
+      tags: ['fallback', 'default', 'heuristic'],
+      source: 'fallback',
+      message: 'AI service temporarily unavailable'
+    });
   }
 });
 

@@ -8,21 +8,29 @@
     <script src="/theme.js"></script>
     <style>
         body { font-family: system-ui, sans-serif; background: #f4f4f9; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-        .card { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
-        h1 { margin-top: 0; font-size: 1.5rem; color: #333; text-align: center; }
-        .form-group { margin-bottom: 1rem; }
-        label { display: block; margin-bottom: 0.5rem; color: #555; }
-        input, textarea { width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; font-family: inherit; }
+        .card { background: white; padding: var(--space-8); border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        h1 { margin-top: 0; font-size: var(--font-size-xl); color: #333; text-align: center; }
+        .form-group { margin-bottom: var(--space-4); }
+        label { display: block; margin-bottom: var(--space-2); color: #555; }
+        input, textarea { width: 100%; padding: var(--space-3); border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; font-family: inherit; }
         textarea { resize: vertical; height: 100px; }
-        button { width: 100%; padding: 0.75rem; background: #0056b3; color: white; border: none; border-radius: 4px; font-size: 1rem; cursor: pointer; }
+        button { width: 100%; padding: var(--space-3); background: #0056b3; color: white; border: none; border-radius: 4px; font-size: var(--font-size-base); cursor: pointer; }
         button:hover { background: #004085; }
-        .error { color: #dc3545; background: #f8d7da; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; text-align: center; display: none; }
-        .loading { text-align: center; color: #666; font-style: italic; padding: 2rem; }
-        .empty { text-align: center; color: #888; padding: 2rem; display: none; }
+        .error { color: #dc3545; background: #f8d7da; padding: var(--space-3); border-radius: 4px; margin-bottom: var(--space-4); text-align: center; display: none; }
+        .loading { text-align: center; color: #666; font-style: italic; padding: var(--space-8); }
+        .empty { text-align: center; color: #888; padding: var(--space-8); display: none; }
         .form-container { display: none; }
-        .back { text-align: center; margin-top: 1rem; }
+        .back { text-align: center; margin-top: var(--space-4); }
         .back a { color: #007bff; text-decoration: none; }
         .back a:hover { text-decoration: underline; }
+        .ai-button { width: auto; margin-top: var(--space-2); background: #6f42c1; }
+        .ai-button:disabled { background: #6c757d; cursor: wait; }
+        .ai-status { margin-top: var(--space-3); padding: var(--space-3); border-radius: 4px; border: 1px solid #ddd; display: none; }
+        .ai-status.thinking { display: block; color: #555; background: #eef3f8; }
+        .ai-status.error { display: block; color: #721c24; background: #f8d7da; border-color: #f5c6cb; }
+        .ai-status.ready { display: block; color: #333; background: #f5f0ff; border-color: #d7c8f4; }
+        .ai-label { display: block; font-weight: bold; margin-bottom: var(--space-2); }
+        .ai-tags { margin-top: var(--space-2); font-size: var(--font-size-sm); }
     </style>
 </head>
 <body>
@@ -51,6 +59,8 @@
                 <div class="form-group">
                     <label for="description">Description</label>
                     <textarea id="description" name="description"></textarea>
+                    <button type="button" id="generate-summary" class="ai-button">Generate AI summary</button>
+                    <div id="ai-status" class="ai-status" role="status" aria-live="polite"></div>
                 </div>
                 <div class="form-group">
                     <label for="date">Date & Time</label>
@@ -77,6 +87,56 @@
         const errorEl = document.getElementById('error-state');
         const formContainerEl = document.getElementById('form-container');
         const editForm = document.getElementById('edit-form');
+        const generateButton = document.getElementById('generate-summary');
+        const aiStatus = document.getElementById('ai-status');
+
+        function escapeHtml(value) {
+            const element = document.createElement('div');
+            element.textContent = String(value);
+            return element.innerHTML;
+        }
+
+        generateButton.addEventListener('click', async () => {
+            const title = document.getElementById('title').value.trim();
+            const description = document.getElementById('description').value;
+            if (!title) {
+                aiStatus.className = 'ai-status error';
+                aiStatus.textContent = 'Enter a title before generating a summary.';
+                document.getElementById('title').focus();
+                return;
+            }
+
+            generateButton.disabled = true;
+            generateButton.textContent = 'Generating...';
+            aiStatus.className = 'ai-status thinking';
+            aiStatus.textContent = 'Thinking: generating an event summary and tags...';
+
+            try {
+                const response = await fetch('/api/events/generate-summary', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({ title, description })
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    throw new Error(result.error || 'AI service temporarily unavailable');
+                }
+
+                aiStatus.className = result.source === 'fallback' ? 'ai-status error' : 'ai-status ready';
+                aiStatus.innerHTML = `
+                    <span class="ai-label">AI suggestion (not saved yet)</span>
+                    ${result.message ? `<div>${escapeHtml(result.message)}</div>` : ''}
+                    <div>${escapeHtml(result.summary)}</div>
+                    ${result.tags.length ? `<div class="ai-tags">Suggested tags: ${result.tags.map(escapeHtml).join(', ')}</div>` : ''}
+                `;
+            } catch (err) {
+                aiStatus.className = 'ai-status error';
+                aiStatus.innerHTML = `<span class="ai-label">AI suggestion unavailable</span><div>AI service temporarily unavailable. You can still update the event.</div>`;
+            } finally {
+                generateButton.disabled = false;
+                generateButton.textContent = 'Generate AI summary';
+            }
+        });
 
         async function loadEvent() {
             try {

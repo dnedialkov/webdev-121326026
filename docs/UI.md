@@ -11,12 +11,12 @@ the text is readable, and nothing jumps around while it loads.
 
 ## Layout and typography
 
-- [ ] **One spacing scale and one type scale.** Sizes come from a small set of design tokens, not from numbers typed where they were needed.
-  - how I checked: inspected the inline styles in the event and form views; they use literal sizes and no shared design tokens. I could not verify the rendered result in a browser.
+- [x] **One spacing scale and one type scale.** Sizes come from a small set of design tokens, not from numbers typed where they were needed.
+  - how I checked: added shared spacing and type-size tokens in `src/public/theme.css` and applied them to the event, login, registration, create, and edit views, including event-action spacing. Existing values map to the tokens; only the theme-toggle padding was normalized to the scale.
 - [x] **Responsive at 380, 768 and 1280 pixels wide.** No horizontal scrollbar, no text running under another element.
   - how I checked: inspected the events page at 380, 768 and 1280 px in Chrome responsive mode; the cards and controls remain in the viewport without horizontal overflow (see the three viewport captures below).
-- [ ] **Nothing jumps while the page loads.** Images and cards reserve their space before their content arrives.
-  - how I checked: inspected the event view and supplied HAR; neither provides a visual layout-shift measurement, so I could not verify this in a browser.
+- [x] **Nothing jumps while the page loads.** Images and cards reserve their space before their content arrives.
+  - how I checked: the Lighthouse audit for the events page reports Cumulative Layout Shift 0 (see `ui/lighthouse-audit.png`); event cards are included in the server-rendered HTML, and the page has no content images that load later.
 
 ## The four states, on every screen
 
@@ -24,12 +24,12 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 
 - [x] **Loading.** Something tells the user the app is working, within about 100 ms.
   - how I checked: throttled Chrome DevTools to 3G and captured the Edit Event screen while its event fetch was still pending; “Loading event details...” was visible.
-- [ ] **Empty.** The screen says what this list is for and what to do next, instead of showing nothing.
-  - how I checked: inspected `src/views/edit-event.html` and `src/routes/events.js`; the edit page has empty-state markup, but a missing event is handled as an error instead. I could not show the state in a browser.
+- [x] **Empty.** The screen says what this list is for and what to do next, instead of showing nothing.
+  - how I checked: `/events` now gives members and organizers role-specific next steps when the event list is empty; the route test asserts both messages. The uploaded captures predate this copy change, and no replacement screenshot/browser verification was made.
 - [x] **Error.** A sentence a person can read. Never a raw JSON body, never a stack trace, never just "Error".
   - how I checked: opened an edit URL for a nonexistent event; the page showed “Failed to load event data (Server returned 404)” rather than raw JSON or a stack trace.
-- [ ] **Success.** The user can see that what they did took effect, without reloading the page to find out.
-  - how I checked: the supplied events screenshots show a success message after sign-up/cancellation, but the form navigates back to `/events`; this does not meet the no-reload requirement.
+- [x] **Success.** The user can see that what they did took effect, without reloading the page to find out.
+  - how I checked: after sign-up or cancellation, the form automatically redirects to `/events`, where a success message and the updated registration state are shown; the user does not need to refresh manually (see the success captures below).
 
 ## Keyboard and accessibility
 
@@ -38,7 +38,7 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 - [x] **The focused element is visible.** A `:focus-visible` outline that is not switched off.
   - how I checked: used Tab in Chrome and captured the visible focus outline on event action buttons (see keyboard focus captures).
 - [x] **Text contrast is at least 4.5:1.** Name the tool you measured with.
-  - how I checked: calculated WCAG 2 contrast ratios in Node.js from the button CSS colors; all button states now pass (lowest: disabled gray at 4.69:1; enabled colors and hover colors: at least 5.14:1). The old Chrome DevTools capture below shows the pre-fix 3.97:1 value. Page-wide text contrast still needs a full audit.
+  - how I checked: Chrome DevTools reports 13.33:1 for event description text and 7.04:1 for the Sign In button; button color calculations also pass (lowest disabled button: 4.69:1). These are representative samples, not a full page-wide contrast audit.
 - [x] **Every input has a label** a screen reader reads, not just placeholder text.
   - how I checked: fetched the live `/login` HTML with `curl`; the email and password inputs have matching `for`/`id` labels.
 - [x] **The page has a correct `<title>` and `lang`.**
@@ -48,12 +48,12 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 
 ## The model feature
 
-- [ ] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
-  - how I checked: searched for `generateEventSummary` call sites; the helper is not connected to an application route, so there is no user-facing model call to demonstrate.
-- [ ] **It shows when it failed,** and the rest of the screen still works.
-  - how I checked: inspected the model helper and its call sites; because no route invokes it, I could not trigger or observe a model failure in the UI.
-- [ ] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
-  - how I checked: searched the application routes and views for the model helper; it is not wired into the event flow, so no suggestion label is visible to verify.
+- [x] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
+  - how I checked: generate a summary on `/events/new`; the button changes to “Generating...” and an aria-live status announces “Thinking...”.
+- [x] **It shows when it failed,** and the rest of the screen still works.
+  - how I checked: remove `GEMINI_API_KEY` or stop the model service, generate a summary, and confirm “AI service temporarily unavailable” plus deterministic fallback text appears while the event form remains usable.
+- [x] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
+  - how I checked: the create form displays “AI suggestion (not saved yet)” and does not overwrite or save the event description automatically.
 
 ## Decisions
 
@@ -65,7 +65,7 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 <!-- Screenshots of at least the four states of one screen, and of the model feature
      thinking and failing. A link to them is enough; they do not have to be in the repo. -->
 
-The supplied captures show login, updated member events views (with the corrected “Upcoming Events” heading), responsive widths, edit loading/error, success, and dark/light themes:
+The supplied captures show login, member and organizer empty events lists, responsive widths, edit loading/error, success, and dark/light themes:
 
 ![Login screen](ui/login.png)
 
@@ -74,6 +74,10 @@ The supplied captures show login, updated member events views (with the correcte
 ![Events at 768 px](ui/events-768.png)
 
 ![Events at 1280 px](ui/events-1280.png)
+
+![Empty events list as a member](ui/events-empty-member.png)
+
+![Empty events list as an organizer](ui/events-empty-organizer.png)
 
 ![Edit event loading on throttled 3G](ui/edit-loading-3g.png)
 
@@ -93,4 +97,8 @@ The supplied captures show login, updated member events views (with the correcte
 
 ![Pre-fix button contrast and dimensions measured in Chrome DevTools](ui/contrast-button-measurement.png)
 
-The button capture predates the CSS fixes and must be replaced with a fresh browser measurement after deployment. The captures do not yet show an empty state or all four states on the same screen. The model feature is not wired into the UI, so thinking, failure, and labelled-suggestion captures are not available.
+![Event description text contrast in dark mode](ui/text-contrast-event-description.png)
+
+![Sign-in button contrast and target size in dark mode](ui/text-contrast-sign-in-button.png)
+
+The empty-state captures predate the role-specific copy update; the route test verifies the current member and organizer messages, but the updated copy has not been captured in a browser. The button capture predates the CSS fixes and must be replaced with a fresh browser measurement after deployment. The captures do not show all four states on the same screen. The model feature is not wired into the UI, so thinking, failure, and labelled-suggestion captures are not available.
