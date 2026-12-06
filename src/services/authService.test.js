@@ -4,6 +4,22 @@ const bcrypt = require('bcrypt');
 const authService = require('./authService');
 const userRepo = require('../db/userRepo');
 
+test('session user lookup returns only public fields and handles deleted users', async (t) => {
+  const findById = t.mock.method(userRepo, 'findById', async () => ({
+    id: 2,
+    email: 'person@example.com',
+    role: 'admin',
+    password_hash: 'secret'
+  }));
+  assert.deepEqual(await authService.getCurrentUser(2), {
+    id: 2,
+    email: 'person@example.com',
+    role: 'admin'
+  });
+  findById.mock.mockImplementation(async () => null);
+  assert.equal(await authService.getCurrentUser(2), null);
+});
+
 test('AC-4 authentication rejects missing credentials and unknown users', async (t) => {
   const findByEmail = t.mock.method(userRepo, 'findByEmail', async () => null);
 
@@ -66,7 +82,7 @@ test('AC-6 registration validates required fields and rejects duplicate email', 
   assert.equal(findByEmail.mock.callCount(), 1);
 });
 
-test('registration hashes passwords and creates users with default or selected roles', async (t) => {
+test('AC-16 registration always creates a member and ignores a submitted role', async (t) => {
   t.mock.method(userRepo, 'findByEmail', async () => null);
   const hash = t.mock.method(bcrypt, 'hash', async (password, saltRounds) => `${password}:${saltRounds}`);
   const createUser = t.mock.method(userRepo, 'createUser', async (email, passwordHash, role) => ({
@@ -85,12 +101,12 @@ test('registration hashes passwords and creates users with default or selected r
       password_hash: 'password:10'
     }
   });
-  assert.deepEqual(await authService.registerUser('organizer@example.com', 'secret', 'organizer'), {
+  assert.deepEqual(await authService.registerUser('organizer@example.com', 'secret', 'admin'), {
     success: true,
     user: {
       id: 3,
       email: 'organizer@example.com',
-      role: 'organizer',
+      role: 'member',
       password_hash: 'secret:10'
     }
   });
@@ -100,7 +116,7 @@ test('registration hashes passwords and creates users with default or selected r
   ]);
   assert.deepEqual(createUser.mock.calls.map((call) => call.arguments), [
     ['member@example.com', 'password:10', 'member'],
-    ['organizer@example.com', 'secret:10', 'organizer']
+    ['organizer@example.com', 'secret:10', 'member']
   ]);
 });
 

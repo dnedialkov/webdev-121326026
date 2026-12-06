@@ -3,6 +3,7 @@ const session = require('express-session');
 const path = require('path');
 const authRoutes = require('./routes/auth');
 const eventRoutes = require('./routes/events');
+const adminRoutes = require('./routes/admin');
 const db = require('./db/db');
 
 const app = express();
@@ -25,6 +26,7 @@ app.use(session({
 
 app.use(authRoutes);
 app.use(eventRoutes);
+app.use(adminRoutes);
 
 app.get('/health', async (req, res) => {
   try {

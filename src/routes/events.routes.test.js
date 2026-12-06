@@ -10,7 +10,8 @@ async function startServer(t) {
   return `http://localhost:${server.address().port}`;
 }
 
-async function signIn(baseUrl, authenticate, user) {
+async function signIn(baseUrl, authenticate, user, usersById) {
+  usersById.set(user.id, user);
   authenticate.mock.mockImplementation(async () => ({ success: true, user }));
   const response = await fetch(`${baseUrl}/login`, {
     method: 'POST',
@@ -37,6 +38,8 @@ async function sendForm(baseUrl, path, cookie, fields) {
 test('model summary endpoint requires an organizer and returns AI or fallback suggestions', async (t) => {
   const baseUrl = await startServer(t);
   const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = new Map();
+  t.mock.method(authService, 'getCurrentUser', async (id) => usersById.get(id) || null);
   const generateSummary = t.mock.method(eventService, 'generateEventSummary', async () => ({
     summary: 'A polished workshop description',
     tags: ['ai', 'polished'],
@@ -47,12 +50,12 @@ test('model summary endpoint requires an organizer and returns AI or fallback su
     id: 7,
     email: 'member@example.com',
     role: 'member'
-  });
+  }, usersById);
   const organizerCookie = await signIn(baseUrl, authenticate, {
     id: 9,
     email: 'organizer@example.com',
     role: 'organizer'
-  });
+  }, usersById);
 
   const forbidden = await sendForm(baseUrl, '/api/events/generate-summary', memberCookie, {
     title: 'Workshop',
@@ -96,9 +99,11 @@ test('model summary endpoint requires an organizer and returns AI or fallback su
   });
 });
 
-test('event pages enforce access and render member, organizer, and empty event lists', async (t) => {
+test('AC-17 event pages enforce access and render member, organizer, admin, and empty event lists', async (t) => {
   const baseUrl = await startServer(t);
   const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = new Map();
+  t.mock.method(authService, 'getCurrentUser', async (id) => usersById.get(id) || null);
   const listEvents = t.mock.method(eventService, 'listUpcomingEvents', async () => []);
   t.mock.method(eventService, 'getUserRegistrations', async () => new Set());
 
@@ -107,7 +112,7 @@ test('event pages enforce access and render member, organizer, and empty event l
   assert.equal((await fetch(`${baseUrl}/events/1/edit`)).status, 403);
 
   const member = { id: 7, email: 'member<&>@example.com', role: 'member' };
-  const memberCookie = await signIn(baseUrl, authenticate, member);
+  const memberCookie = await signIn(baseUrl, authenticate, member, usersById);
   assert.equal((await fetch(`${baseUrl}/events/new`, { headers: { Cookie: memberCookie } })).status, 403);
   assert.equal((await fetch(`${baseUrl}/events/1/edit`, { headers: { Cookie: memberCookie } })).status, 403);
 
@@ -138,7 +143,7 @@ test('event pages enforce access and render member, organizer, and empty event l
   assert.match(memberHtml, /member&lt;&amp;&gt;@example\.com/);
 
   const organizer = { id: 9, email: 'organizer@example.com', role: 'organizer' };
-  const organizerCookie = await signIn(baseUrl, authenticate, organizer);
+  const organizerCookie = await signIn(baseUrl, authenticate, organizer, usersById);
   const organizerPage = await fetch(`${baseUrl}/events`, { headers: { Cookie: organizerCookie } });
   const organizerHtml = await organizerPage.text();
   assert.match(organizerHtml, /Create New Event/);
@@ -146,6 +151,16 @@ test('event pages enforce access and render member, organizer, and empty event l
   assert.doesNotMatch(organizerHtml, /Sign Up/);
   assert.equal((await fetch(`${baseUrl}/events/new?error=Bad`, { headers: { Cookie: organizerCookie } })).status, 200);
   assert.equal((await fetch(`${baseUrl}/events/1/edit`, { headers: { Cookie: organizerCookie } })).status, 200);
+
+  const adminCookie = await signIn(baseUrl, authenticate, {
+    id: 1, email: 'admin@example.com', role: 'admin'
+  }, usersById);
+  const adminPage = await fetch(`${baseUrl}/events`, { headers: { Cookie: adminCookie } });
+  const adminHtml = await adminPage.text();
+  assert.match(adminHtml, /Manage Users/);
+  assert.equal((adminHtml.match(/Delete Event/g) || []).length, events.length);
+  assert.equal((await fetch(`${baseUrl}/events/new`, { headers: { Cookie: adminCookie } })).status, 200);
+  assert.equal((await fetch(`${baseUrl}/events/1/edit`, { headers: { Cookie: adminCookie } })).status, 200);
 
   listEvents.mock.mockImplementation(async () => []);
   const memberEmptyPage = await fetch(`${baseUrl}/events`, { headers: { Cookie: memberCookie } });
@@ -161,6 +176,8 @@ test('event pages enforce access and render member, organizer, and empty event l
 test('event API reads and creation handle authorization and service results', async (t) => {
   const baseUrl = await startServer(t);
   const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = new Map();
+  t.mock.method(authService, 'getCurrentUser', async (id) => usersById.get(id) || null);
   const getEvent = t.mock.method(eventService, 'getEventById', async () => null);
   const createEvent = t.mock.method(eventService, 'createNewEvent', async () => ({
     success: false,
@@ -168,10 +185,10 @@ test('event API reads and creation handle authorization and service results', as
   }));
   const memberCookie = await signIn(baseUrl, authenticate, {
     id: 7, email: 'member@example.com', role: 'member'
-  });
+  }, usersById);
   const organizerCookie = await signIn(baseUrl, authenticate, {
     id: 9, email: 'organizer@example.com', role: 'organizer'
-  });
+  }, usersById);
 
   assert.equal((await fetch(`${baseUrl}/api/events/1`)).status, 401);
   const missingEvent = await fetch(`${baseUrl}/api/events/1`, { headers: { Cookie: memberCookie } });
@@ -198,6 +215,8 @@ test('event API reads and creation handle authorization and service results', as
 test('event update, signup, cancellation, and deletion handle result branches', async (t) => {
   const baseUrl = await startServer(t);
   const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = new Map();
+  t.mock.method(authService, 'getCurrentUser', async (id) => usersById.get(id) || null);
   const updateEvent = t.mock.method(eventService, 'updateExistingEvent', async () => ({
     success: false,
     status: 403,
@@ -208,7 +227,7 @@ test('event update, signup, cancellation, and deletion handle result branches', 
   const remove = t.mock.method(eventService, 'removeEvent', async () => ({ success: false, status: 403, error: 'Forbidden' }));
   const cookie = await signIn(baseUrl, authenticate, {
     id: 7, email: 'organizer@example.com', role: 'organizer'
-  });
+  }, usersById);
   t.mock.method(console, 'error', () => {});
   const fields = { title: 'Updated', description: 'Details', date: '2030-01-01', capacity: '4' };
 
@@ -243,4 +262,25 @@ test('event update, signup, cancellation, and deletion handle result branches', 
   assert.match((await sendForm(baseUrl, '/events/1/delete', cookie, {})).headers.get('location'), /Event%20deleted%20successfully/);
   remove.mock.mockImplementation(async () => { throw new Error('delete failed'); });
   assert.equal((await sendForm(baseUrl, '/events/1/delete', cookie, {})).status, 500);
+});
+
+test('AC-17 admins can create, edit, and delete events regardless of ownership', async (t) => {
+  const baseUrl = await startServer(t);
+  const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = new Map();
+  t.mock.method(authService, 'getCurrentUser', async (id) => usersById.get(id) || null);
+  const create = t.mock.method(eventService, 'createNewEvent', async () => ({ success: true }));
+  const update = t.mock.method(eventService, 'updateExistingEvent', async () => ({ success: true }));
+  const remove = t.mock.method(eventService, 'removeEvent', async () => ({ success: true }));
+  const cookie = await signIn(baseUrl, authenticate, {
+    id: 1, email: 'admin@example.com', role: 'admin'
+  }, usersById);
+  const fields = { title: 'Event', description: 'Details', date: '2030-01-01', capacity: '5' };
+
+  assert.equal((await sendForm(baseUrl, '/events', cookie, fields)).status, 302);
+  assert.equal(create.mock.calls[0].arguments.at(-1), 'admin');
+  assert.equal((await sendForm(baseUrl, '/events/42', cookie, fields)).status, 302);
+  assert.equal(update.mock.calls[0].arguments.at(-1), 'admin');
+  assert.equal((await sendForm(baseUrl, '/events/42/delete', cookie, {})).status, 302);
+  assert.deepEqual(remove.mock.calls[0].arguments, [1, '42', 'admin']);
 });

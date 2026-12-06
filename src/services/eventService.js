@@ -27,7 +27,10 @@ async function cancelRegistration(userId, eventId) {
   return { success: true };
 }
 
-async function createNewEvent(organizerId, title, description, date, capacity) {
+async function createNewEvent(organizerId, title, description, date, capacity, role = 'organizer') {
+  if (role !== 'organizer' && role !== 'admin') {
+    return { success: false, status: 403, error: 'Forbidden' };
+  }
   if (!title || !date || !capacity) {
     return { success: false, error: 'Title, date and capacity are required' };
   }
@@ -35,12 +38,15 @@ async function createNewEvent(organizerId, title, description, date, capacity) {
   return { success: true, event };
 }
 
-async function updateExistingEvent(userId, eventId, title, description, date, capacity) {
+async function updateExistingEvent(userId, eventId, title, description, date, capacity, role = 'organizer') {
+  if (role !== 'organizer' && role !== 'admin') {
+    return { success: false, status: 403, error: 'Forbidden' };
+  }
   const event = await eventRepo.getEventById(eventId);
   if (!event) {
     return { success: false, status: 404, error: 'Event not found' };
   }
-  if (event.organizer_id !== userId) {
+  if (role !== 'admin' && event.organizer_id !== userId) {
     return { success: false, status: 403, error: 'Forbidden' };
   }
   if (new Date(date) < new Date()) {
@@ -54,12 +60,15 @@ async function updateExistingEvent(userId, eventId, title, description, date, ca
   return { success: true, event: updated };
 }
 
-async function removeEvent(userId, eventId) {
+async function removeEvent(userId, eventId, role = 'organizer') {
+  if (role !== 'organizer' && role !== 'admin') {
+    return { success: false, status: 403, error: 'Forbidden' };
+  }
   const event = await eventRepo.getEventById(eventId);
   if (!event) {
     return { success: false, status: 404, error: 'Event not found' };
   }
-  if (event.organizer_id !== userId) {
+  if (role !== 'admin' && event.organizer_id !== userId) {
     return { success: false, status: 403, error: 'Forbidden' };
   }
   await eventRepo.deleteEvent(eventId);

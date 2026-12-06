@@ -27,7 +27,12 @@ async function authenticateUser(email, password) {
   };
 }
 
-async function registerUser(email, password, role = 'member') {
+async function getCurrentUser(userId) {
+  const user = await userRepo.findById(userId);
+  return user ? { id: user.id, email: user.email, role: user.role } : null;
+}
+
+async function registerUser(email, password) {
   if (!email || !password) {
     return { success: false, error: 'Email and password are required' };
   }
@@ -40,7 +45,7 @@ async function registerUser(email, password, role = 'member') {
   const saltRounds = 10;
   const passwordHash = await bcrypt.hash(password, saltRounds);
 
-  const newUser = await userRepo.createUser(email, passwordHash, role);
+  const newUser = await userRepo.createUser(email, passwordHash, 'member');
   return { success: true, user: newUser };
 }
 
@@ -80,6 +85,7 @@ async function authenticateGoogleUser(email) {
 
 module.exports = {
   authenticateUser,
+  getCurrentUser,
   registerUser,
   authenticateGoogleUser
 };

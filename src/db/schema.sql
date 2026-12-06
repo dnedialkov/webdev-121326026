@@ -8,7 +8,8 @@ CREATE TABLE users (
     id SERIAL PRIMARY KEY,
     email VARCHAR(255) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
-    role VARCHAR(50) NOT NULL DEFAULT 'member',
+    role VARCHAR(50) NOT NULL DEFAULT 'member'
+        CHECK (role IN ('member', 'organizer', 'admin')),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -18,7 +19,7 @@ CREATE TABLE events (
     description TEXT,
     date TIMESTAMP NOT NULL,
     capacity INTEGER NOT NULL,
-    organizer_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    organizer_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

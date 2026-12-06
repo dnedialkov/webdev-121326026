@@ -37,7 +37,7 @@ const tools = [
   },
   {
     name: 'create_event',
-    description: 'Use this tool when an organizer requests to publish a new club event with a capacity limit.',
+    description: 'Use this tool when an organizer or admin requests to publish a new club event with a capacity limit.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -115,7 +115,14 @@ async function handle(msg) {
     }
     if (name === 'create_event') {
       try {
-        const result = await eventService.createNewEvent(user.id, args.title, args.description || '', args.date, args.capacity);
+        const result = await eventService.createNewEvent(
+          user.id,
+          args.title,
+          args.description || '',
+          args.date,
+          args.capacity,
+          user.role
+        );
         if (!result.success) {
           return textResult(msg.id, result.error, true);
         }

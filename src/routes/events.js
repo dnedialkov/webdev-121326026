@@ -1,12 +1,31 @@
 const express = require('express');
 const router = express.Router();
 const eventService = require('../services/eventService');
+const authService = require('../services/authService');
 const fs = require('fs');
 const path = require('path');
 
 const eventsHtmlPath = path.join(__dirname, '../views/events.html');
 const createEventHtmlPath = path.join(__dirname, '../views/create-event.html');
 const editEventHtmlPath = path.join(__dirname, '../views/edit-event.html');
+const isEventManager = (user) => user.role === 'organizer' || user.role === 'admin';
+
+router.use(['/events', '/api/events'], async (req, res, next) => {
+  if (!req.session?.user) {
+    return next();
+  }
+  try {
+    const user = await authService.getCurrentUser(req.session.user.id);
+    if (!user) {
+      delete req.session.user;
+      return res.status(401).send('Unauthorized');
+    }
+    req.session.user = user;
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.get('/events', async (req, res) => {
   if (!req.session || !req.session.user) {
@@ -20,6 +39,10 @@ router.get('/events', async (req, res) => {
 
     html = html.replace('{{user_email}}', escapeHtml(req.session.user.email));
     html = html.replace('{{user_role}}', escapeHtml(req.session.user.role));
+    html = html.replace(
+      '{{admin_actions_html}}',
+      req.session.user.role === 'admin' ? '<a href="/admin/users" class="btn">Manage Users</a>' : ''
+    );
 
     const error = req.query.error;
     const success = req.query.success;
@@ -33,7 +56,7 @@ router.get('/events', async (req, res) => {
     html = html.replace('{{message_html}}', messageHtml);
 
     let organizerActionsHtml = '';
-    if (req.session.user.role === 'organizer') {
+    if (isEventManager(req.session.user)) {
       organizerActionsHtml = `
         <div style="margin-bottom: var(--space-6);">
           <a href="/events/new" class="btn btn-success">+ Create New Event</a>
@@ -44,7 +67,7 @@ router.get('/events', async (req, res) => {
 
     let eventsListHtml = '';
     if (events.length === 0) {
-      const emptyStateMessage = req.session.user.role === 'organizer'
+      const emptyStateMessage = isEventManager(req.session.user)
         ? 'No upcoming events. Use Create New Event to publish one.'
         : 'No upcoming events yet. Check back soon for new events.';
       eventsListHtml = `<p>${emptyStateMessage}</p>`;
@@ -76,7 +99,7 @@ router.get('/events', async (req, res) => {
               </form>
             `;
           }
-        } else if (req.session.user.role === 'organizer' && isOwner) {
+        } else if (isEventManager(req.session.user) && (req.session.user.role === 'admin' || isOwner)) {
           actionButton = `
             <div style="display: flex; gap: var(--space-2); margin-top: var(--space-4);">
               <a href="/events/${event.id}/edit" class="btn" style="background: #0c7489;">Edit Event</a>
@@ -110,7 +133,7 @@ router.get('/events', async (req, res) => {
 });
 
 router.get('/events/new', (req, res) => {
-  if (!req.session || !req.session.user || req.session.user.role !== 'organizer') {
+  if (!req.session || !req.session.user || !isEventManager(req.session.user)) {
     return res.status(403).send('Forbidden');
   }
   let html = fs.readFileSync(createEventHtmlPath, 'utf8');
@@ -121,7 +144,7 @@ router.get('/events/new', (req, res) => {
 });
 
 router.get('/events/:id/edit', (req, res) => {
-  if (!req.session || !req.session.user || req.session.user.role !== 'organizer') {
+  if (!req.session || !req.session.user || !isEventManager(req.session.user)) {
     return res.status(403).send('Forbidden');
   }
   let html = fs.readFileSync(editEventHtmlPath, 'utf8');
@@ -145,7 +168,7 @@ router.get('/api/events/:id', async (req, res) => {
 });
 
 router.post('/api/events/generate-summary', async (req, res) => {
-  if (!req.session || !req.session.user || req.session.user.role !== 'organizer') {
+  if (!req.session || !req.session.user || !isEventManager(req.session.user)) {
     return res.status(403).json({ error: 'Forbidden' });
   }
 
@@ -181,7 +204,7 @@ router.post('/api/events/generate-summary', async (req, res) => {
 });
 
 router.post('/events', async (req, res) => {
-  if (!req.session || !req.session.user || req.session.user.role !== 'organizer') {
+  if (!req.session || !req.session.user || !isEventManager(req.session.user)) {
     return res.status(403).send('Forbidden');
   }
   try {
@@ -191,7 +214,8 @@ router.post('/events', async (req, res) => {
       title,
       description,
       date,
-      parseInt(capacity, 10)
+      parseInt(capacity, 10),
+      req.session.user.role
     );
     if (!result.success) {
       return res.redirect('/events/new?error=' + encodeURIComponent(result.error));
@@ -215,7 +239,8 @@ router.post('/events/:id', async (req, res) => {
       title,
       description,
       date,
-      parseInt(capacity, 10)
+      parseInt(capacity, 10),
+      req.session.user.role
     );
     if (!result.success) {
       return res.status(result.status || 400).send(result.error);
@@ -264,7 +289,7 @@ router.post('/events/:id/delete', async (req, res) => {
     return res.redirect('/login');
   }
   try {
-    const result = await eventService.removeEvent(req.session.user.id, req.params.id);
+    const result = await eventService.removeEvent(req.session.user.id, req.params.id, req.session.user.role);
     if (!result.success) {
       return res.status(result.status || 500).send(result.error); // AC-5: "Forbidden" error
     }

@@ -67,6 +67,8 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 
 The supplied captures show login, member and organizer empty events lists, responsive widths, edit loading/error, success, and dark/light themes:
 
+Admins see a **Manage Users** link on the events page. The admin screen lists accounts, allows role changes and user deletion, and explains that a deleted user's events are kept without an organizer. The current admin account is protected from self-deletion and self-demotion; deleting the last admin is refused.
+
 ![Login screen](ui/login.png)
 
 ![Events at 380 px](ui/events-380.png)

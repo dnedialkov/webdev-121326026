@@ -22,19 +22,28 @@ async function login(baseUrl, authenticate, user) {
   return response.headers.get('set-cookie').split(';')[0];
 }
 
+function mockCurrentUsers(t) {
+  const usersById = new Map();
+  t.mock.method(authService, 'getCurrentUser', async (id) => usersById.get(id) || null);
+  return usersById;
+}
+
 test('AC-12 API updating event capacity lower than registrations returns 400', async (t) => {
   const baseUrl = await startServer(t);
   const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = mockCurrentUsers(t);
   const update = t.mock.method(eventService, 'updateExistingEvent', async () => ({
     success: false,
     status: 400,
     error: 'Capacity cannot be less than current registrations'
   }));
-  const cookie = await login(baseUrl, authenticate, {
+  const organizer = {
     id: 10,
     email: 'organizer@club.com',
     role: 'organizer'
-  });
+  };
+  usersById.set(organizer.id, organizer);
+  const cookie = await login(baseUrl, authenticate, organizer);
 
   const response = await fetch(`${baseUrl}/events/1`, {
     method: 'POST',
@@ -53,16 +62,19 @@ test('AC-12 API updating event capacity lower than registrations returns 400', a
 test('AC-14 API updating a non-owned event returns 403', async (t) => {
   const baseUrl = await startServer(t);
   const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = mockCurrentUsers(t);
   const update = t.mock.method(eventService, 'updateExistingEvent', async () => ({
     success: false,
     status: 403,
     error: 'Forbidden'
   }));
-  const cookie = await login(baseUrl, authenticate, {
+  const organizer = {
     id: 10,
     email: 'organizer@club.com',
     role: 'organizer'
-  });
+  };
+  usersById.set(organizer.id, organizer);
+  const cookie = await login(baseUrl, authenticate, organizer);
 
   const response = await fetch(`${baseUrl}/events/1`, {
     method: 'POST',
@@ -94,16 +106,19 @@ test('API updating an event without a session returns 401', async (t) => {
 test('AC-14 API updating an event as a non-owner returns 403', async (t) => {
   const baseUrl = await startServer(t);
   const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = mockCurrentUsers(t);
   const update = t.mock.method(eventService, 'updateExistingEvent', async () => ({
     success: false,
     status: 403,
     error: 'Forbidden'
   }));
-  const cookie = await login(baseUrl, authenticate, {
+  const member = {
     id: 11,
     email: 'member@club.com',
     role: 'member'
-  });
+  };
+  usersById.set(member.id, member);
+  const cookie = await login(baseUrl, authenticate, member);
 
   const response = await fetch(`${baseUrl}/events/1`, {
     method: 'POST',

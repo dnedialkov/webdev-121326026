@@ -28,14 +28,19 @@ Club events
 
 ## Auth
 - Local: Email and bcrypt-hashed password
+- Public registration always creates a `member`; roles cannot be selected during registration.
+- Roles: `member`, `organizer`, and `admin`. The first admin is promoted manually in the database.
+- Admins can create, edit, and delete any event, and can manage user roles and delete users.
+- Deleting a user removes their registrations but preserves their events and other users' registrations; preserved events have no organizer.
+- Admins cannot delete their own account, demote themselves, or remove the last admin.
 - Provider: Google OAuth (`google`)
 - Linking: Google OAuth requires a verified email. If that email matches an existing account, the user signs into that account; otherwise, a member account is created. No separate OTP step is used.
 
 ## MCP tools
 | Tool | What it does | Who may call it |
 | --- | --- | --- |
-| `list_events` | Use this tool when the user asks to see upcoming club events and their free places. | Member or Organizer |
-| `create_event` | Use this tool when an organizer requests to publish a new club event with a capacity limit. | Organizer |
+| `list_events` | Use this tool when the user asks to see upcoming club events and their free places. | Member, Organizer, or Admin |
+| `create_event` | Use this tool when an organizer requests to publish a new club event with a capacity limit. | Organizer or Admin |
 | `signup_event` | Use this tool when a member wants to register for an available club event. | Member |
 
 ## UI
@@ -45,6 +50,7 @@ Club events
   2. Upcoming Events list screen
   3. Event details and member registration actions, shown in the events list
   4. Organizer event management actions, shown in the events list and event forms
+  5. Admin user management, available to admins from the events list
 
 ## Architecture
 A request for signing up for an event (`POST /events/:id/signup`) flows through the layers as follows:
@@ -96,6 +102,20 @@ Event details and organizer management are not separate pages in this implementa
 - [AC-13] An organizer who attempts to set an event date to a past date sees an error message stating the date has already passed, the request is refused with `400`, and the event date remains unchanged in the database.
 - [AC-14] An organizer who attempts to edit an event they do not own is refused with `403` and no changes occur in the database.
 - [AC-15] A visitor who signs in with Google using a verified email is redirected to `/events` with an authenticated session; an existing matching account keeps its role, and a new account is created as a member.
+- [AC-16] A visitor who submits a role in the registration request still receives a `member` account; the form does not offer a role selector.
+- [AC-17] An admin can edit and delete events owned by other organizers, while a non-admin organizer remains limited to their own events.
+- [AC-18] An admin can change another user's role to `member`, `organizer`, or `admin`; non-admins cannot access user management.
+- [AC-19] An admin who deletes a user removes that user's registrations while preserving the user's events and other users' registrations.
+- [AC-20] An admin cannot delete their own account, demote themselves, or delete/demote the last admin.
+
+## Initial admin setup
+Apply `src/db/003_admin_roles.sql` to an existing database, then promote a trusted existing account:
+
+```sql
+UPDATE users SET role = 'admin' WHERE email = 'your-account@example.com';
+```
+
+Confirm exactly one intended account was updated. For a fresh database, `src/db/schema.sql` already includes the role constraint and event-preserving deletion behavior.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
@@ -103,6 +123,11 @@ Event details and organizer management are not separate pages in this implementa
 | --- | --- |
 | AC-1 |  |
 | AC-15 | Google OAuth route and service tests |
+| AC-16 | `AC-16 registration always creates a member and ignores a submitted role` |
+| AC-17 | `AC-17 event pages enforce access and render member, organizer, admin, and empty event lists`; event service tests |
+| AC-18 | `AC-18` admin service and route tests |
+| AC-19 | `AC-19 deleting a user preserves their events and removes their own registrations` |
+| AC-20 | `AC-20` admin service and repository tests |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

@@ -101,8 +101,8 @@ router.get('/register', (req, res) => {
 
 router.post('/register', async (req, res) => {
   try {
-    const { email, password, role } = req.body;
-    const result = await authService.registerUser(email, password, role || 'member');
+    const { email, password } = req.body;
+    const result = await authService.registerUser(email, password);
     if (!result.success) {
       return res.redirect('/register?error=' + encodeURIComponent(result.error));
     }

@@ -55,7 +55,9 @@ test('login and registration pages escape messages and redirect signed-in users'
   assert.match(loginHtml, /&lt;bad &amp; &quot;input&quot;&gt;/);
   assert.match(loginHtml, /href="\/api\/auth\/google">Continue with Google/);
   const registerPage = await fetch(`${baseUrl}/register?error=${encodeURIComponent("can't <register>")}`);
-  assert.match(await registerPage.text(), /can&#39;t &lt;register&gt;/);
+  const registerHtml = await registerPage.text();
+  assert.match(registerHtml, /can&#39;t &lt;register&gt;/);
+  assert.doesNotMatch(registerHtml, /name="role"/);
 
   const login = await postForm(baseUrl, '/login', { email: 'member@example.com', password: 'pw' });
   assert.equal(login.headers.get('location'), '/events');
@@ -93,15 +95,15 @@ test('login and registration handle failed, successful, and exceptional service 
   assert.equal((await postForm(baseUrl, '/login', { email: 'x@example.com', password: 'pw' })).status, 500);
 
   assert.match(
-    (await postForm(baseUrl, '/register', { email: 'x@example.com', password: 'pw' })).headers.get('location'),
+    (await postForm(baseUrl, '/register', { email: 'x@example.com', password: 'pw', role: 'admin' })).headers.get('location'),
     /error=Email%20already%20registered/
   );
   register.mock.mockImplementation(async () => ({
     success: true,
     user: { id: 3, email: 'new@example.com', role: 'member' }
   }));
-  assert.equal((await postForm(baseUrl, '/register', { email: 'new@example.com', password: 'pw', role: '' })).headers.get('location'), '/events');
-  assert.deepEqual(register.mock.calls.at(-1).arguments, ['new@example.com', 'pw', 'member']);
+  assert.equal((await postForm(baseUrl, '/register', { email: 'new@example.com', password: 'pw', role: 'organizer' })).headers.get('location'), '/events');
+  assert.deepEqual(register.mock.calls.at(-1).arguments, ['new@example.com', 'pw']);
   register.mock.mockImplementation(async () => { throw new Error('register failure'); });
   assert.equal((await postForm(baseUrl, '/register', { email: 'x@example.com', password: 'pw' })).status, 500);
 });

@@ -63,9 +63,18 @@ test('AC-2 creating an event validates required fields and forwards valid values
     5,
     10
   ]);
+  assert.deepEqual(await eventService.createNewEvent(10, 'Title', 'Desc', '2027-01-01', 5, 'member'), {
+    success: false,
+    status: 403,
+    error: 'Forbidden'
+  });
+  assert.deepEqual(
+    await eventService.createNewEvent(10, 'Title', 'Desc', '2027-01-01', 5, 'admin'),
+    { success: true, event: { id: 3 } }
+  );
 });
 
-test('AC-12, AC-13 and AC-14 updating an event rejects invalid cases and saves valid changes', async (t) => {
+test('AC-12, AC-13, AC-14, and AC-17 updating an event rejects invalid cases and lets admins edit any event', async (t) => {
   let event = null;
   t.mock.method(eventRepo, 'getEventById', async () => event);
   const updateEvent = t.mock.method(eventRepo, 'updateEvent', async () => ({ id: 1, title: 'Updated' }));
@@ -109,9 +118,19 @@ test('AC-12, AC-13 and AC-14 updating an event rejects invalid cases and saves v
     event: { id: 1, title: 'Updated' }
   });
   assert.deepEqual(updateEvent.mock.calls[0].arguments, [1, 'Updated', 'Desc', future, 2]);
+  assert.deepEqual(await eventService.updateExistingEvent(10, 1, 'Updated', 'Desc', future, 2, 'member'), {
+    success: false,
+    status: 403,
+    error: 'Forbidden'
+  });
+  event.organizer_id = 20;
+  assert.deepEqual(
+    await eventService.updateExistingEvent(10, 1, 'Updated', 'Desc', future, 2, 'admin'),
+    { success: true, event: { id: 1, title: 'Updated' } }
+  );
 });
 
-test('AC-7 removing an event rejects missing or unowned events and deletes owned events', async (t) => {
+test('AC-7 and AC-17 removing an event rejects unauthorized users and lets admins delete any event', async (t) => {
   let event = null;
   t.mock.method(eventRepo, 'getEventById', async () => event);
   const deleteEvent = t.mock.method(eventRepo, 'deleteEvent', async () => ({}));
@@ -132,6 +151,13 @@ test('AC-7 removing an event rejects missing or unowned events and deletes owned
   event.organizer_id = 10;
   assert.deepEqual(await eventService.removeEvent(10, 1), { success: true });
   assert.deepEqual(deleteEvent.mock.calls[0].arguments, [1]);
+  assert.deepEqual(await eventService.removeEvent(10, 1, 'member'), {
+    success: false,
+    status: 403,
+    error: 'Forbidden'
+  });
+  event.organizer_id = 20;
+  assert.deepEqual(await eventService.removeEvent(10, 1, 'admin'), { success: true });
 });
 
 async function withEnvironment(t, values, run) {
