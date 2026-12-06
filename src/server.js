@@ -5,6 +5,7 @@ const authRoutes = require('./routes/auth');
 const eventRoutes = require('./routes/events');
 const adminRoutes = require('./routes/admin');
 const db = require('./db/db');
+const { csrfProtection } = require('./middleware/csrf');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -20,10 +21,12 @@ app.use(session({
   saveUninitialized: false,
   cookie: {
     secure: 'auto',
-    sameSite: 'lax'
+    sameSite: 'lax',
+    httpOnly: true
   }
 }));
 
+app.use(csrfProtection);
 app.use(authRoutes);
 app.use(eventRoutes);
 app.use(adminRoutes);

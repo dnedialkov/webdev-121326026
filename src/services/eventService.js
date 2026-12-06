@@ -1,5 +1,45 @@
 const eventRepo = require('../db/eventRepo');
 
+function parseCapacity(capacity) {
+  if (typeof capacity === 'string' && !/^\d+$/.test(capacity.trim())) {
+    return null;
+  }
+  const parsed = Number(capacity);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function parseEventDate(date) {
+  if (date instanceof Date) {
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  if (typeof date !== 'string' || !date.trim()) {
+    return null;
+  }
+  const parsed = new Date(date);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function validateEventInput(title, date, capacity) {
+  if (typeof title !== 'string' || !title.trim()) {
+    return { success: false, status: 400, error: 'Title, date and capacity are required' };
+  }
+  if (!date || (typeof date === 'string' && !date.trim())) {
+    return { success: false, status: 400, error: 'Title, date and capacity are required' };
+  }
+  const parsedDate = parseEventDate(date);
+  if (!parsedDate) {
+    return { success: false, status: 400, error: 'A valid event date is required' };
+  }
+  const parsedCapacity = parseCapacity(capacity);
+  if (parsedCapacity === null) {
+    return { success: false, status: 400, error: 'Capacity must be a positive whole number' };
+  }
+  if (parsedDate < new Date()) {
+    return { success: false, status: 400, error: 'Event date cannot be in the past' };
+  }
+  return { success: true, date, capacity: parsedCapacity };
+}
+
 async function listUpcomingEvents() {
   const events = await eventRepo.getAllEvents();
   return events;
@@ -31,10 +71,17 @@ async function createNewEvent(organizerId, title, description, date, capacity, r
   if (role !== 'organizer' && role !== 'admin') {
     return { success: false, status: 403, error: 'Forbidden' };
   }
-  if (!title || !date || !capacity) {
-    return { success: false, error: 'Title, date and capacity are required' };
+  const validation = validateEventInput(title, date, capacity);
+  if (!validation.success) {
+    return validation;
   }
-  const event = await eventRepo.createEvent(title, description, date, capacity, organizerId);
+  const event = await eventRepo.createEvent(
+    title.trim(),
+    description,
+    validation.date,
+    validation.capacity,
+    organizerId
+  );
   return { success: true, event };
 }
 
@@ -49,14 +96,21 @@ async function updateExistingEvent(userId, eventId, title, description, date, ca
   if (role !== 'admin' && event.organizer_id !== userId) {
     return { success: false, status: 403, error: 'Forbidden' };
   }
-  if (new Date(date) < new Date()) {
-    return { success: false, status: 400, error: 'Event date cannot be in the past' };
+  const validation = validateEventInput(title, date, capacity);
+  if (!validation.success) {
+    return validation;
   }
   const currentRegistrationsCount = Number(event.capacity) - Number(event.free_places);
-  if (capacity < currentRegistrationsCount) {
+  if (validation.capacity < currentRegistrationsCount) {
     return { success: false, status: 400, error: 'Capacity cannot be less than current registrations' };
   }
-  const updated = await eventRepo.updateEvent(eventId, title, description, date, capacity);
+  const updated = await eventRepo.updateEvent(
+    eventId,
+    title.trim(),
+    description,
+    validation.date,
+    validation.capacity
+  );
   return { success: true, event: updated };
 }
 

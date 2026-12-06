@@ -35,6 +35,9 @@
 - Event update and deletion require a signed-in session in the route and check event ownership in `eventService`. Signup and cancellation use the signed-in user's ID.
 - Public registration does not let the visitor choose a role. The route extracts only `email` and `password`, and `authService.registerUser` creates the account with role `member`; submitting an extra `role` field does not promote the account.
 - Render has a private `SESSION_SECRET` configured with a value different from the repository fallback. As a result, production sessions use the configured secret. If `SESSION_SECRET` were absent, the server would use the repository-visible `dev-secret-key` fallback.
+- State-changing HTTP requests use a session-bound CSRF token. The token is stored in the session, emitted in forms and the `X-CSRF-Token` header, and checked with a timing-safe comparison. Logout is now `POST /logout`; `GET /logout` is no longer a state-changing route.
+- Password login and registration call `req.session.regenerate()` before storing the authenticated user and generate a new session-bound CSRF token. Google OAuth callback uses the same regeneration and token-refresh pattern.
+- Event create and update validate required title/date/capacity fields, reject invalid or past dates, and require positive integer capacity. The route no longer uses `parseInt`, so values such as `5places` cannot be silently truncated.
 - How I checked: confirmed the deployed Render environment configuration from the deployment settings and checked the session setup in `src/server.js`; traced `POST /register`, event mutation routes, and their service calls in `src/routes/auth.js`, `src/routes/events.js`, `src/services/authService.js`, and `src/services/eventService.js`.
 
 ## 7. Known gaps, ranked by risk

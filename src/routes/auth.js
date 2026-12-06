@@ -5,6 +5,7 @@ const googleOAuthService = require('../services/googleOAuthService');
 const fs = require('fs');
 const path = require('path');
 const { randomBytes } = require('crypto');
+const { generateToken } = require('../middleware/csrf');
 
 const loginHtmlPath = path.join(__dirname, '../views/login.html');
 const registerHtmlPath = path.join(__dirname, '../views/register.html');
@@ -54,6 +55,7 @@ router.get('/api/auth/google/callback', async (req, res) => {
         return res.status(500).send('Google sign-in could not be completed');
       }
       req.session.user = user;
+      req.session.csrfToken = generateToken();
       res.redirect('/events');
     });
   } catch (error) {
@@ -67,6 +69,7 @@ router.get('/login', (req, res) => {
     return res.redirect('/events');
   }
   let html = fs.readFileSync(loginHtmlPath, 'utf8');
+  html = html.replace('{{csrf_token}}', escapeHtml(req.csrfToken));
   const error = req.query.error;
   const errorHtml = error ? `<div class="error">${escapeHtml(error)}</div>` : '';
   html = html.replace('{{error_html}}', errorHtml);
@@ -80,8 +83,15 @@ router.post('/login', async (req, res) => {
     if (!result.success) {
       return res.redirect('/login?error=' + encodeURIComponent(result.error));
     }
-    req.session.user = result.user;
-    res.redirect('/events');
+    req.session.regenerate((error) => {
+      if (error) {
+        console.error(error);
+        return res.status(500).send('Internal Server Error');
+      }
+      req.session.user = result.user;
+      req.session.csrfToken = generateToken();
+      res.redirect('/events');
+    });
   } catch (err) {
     console.error(err);
     res.status(500).send('Internal Server Error');
@@ -93,6 +103,7 @@ router.get('/register', (req, res) => {
     return res.redirect('/events');
   }
   let html = fs.readFileSync(registerHtmlPath, 'utf8');
+  html = html.replace('{{csrf_token}}', escapeHtml(req.csrfToken));
   const error = req.query.error;
   const errorHtml = error ? `<div class="error">${escapeHtml(error)}</div>` : '';
   html = html.replace('{{error_html}}', errorHtml);
@@ -106,15 +117,22 @@ router.post('/register', async (req, res) => {
     if (!result.success) {
       return res.redirect('/register?error=' + encodeURIComponent(result.error));
     }
-    req.session.user = result.user;
-    res.redirect('/events');
+    req.session.regenerate((error) => {
+      if (error) {
+        console.error(error);
+        return res.status(500).send('Internal Server Error');
+      }
+      req.session.user = result.user;
+      req.session.csrfToken = generateToken();
+      res.redirect('/events');
+    });
   } catch (err) {
     console.error(err);
     res.status(500).send('Internal Server Error');
   }
 });
 
-router.get('/logout', (req, res) => {
+router.post('/logout', (req, res) => {
   req.session.destroy(() => {
     res.redirect('/login');
   });

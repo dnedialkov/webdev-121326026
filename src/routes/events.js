@@ -37,6 +37,7 @@ router.get('/events', async (req, res) => {
     const userRegistrations = await eventService.getUserRegistrations(req.session.user.id);
     let html = fs.readFileSync(eventsHtmlPath, 'utf8');
 
+    html = html.replace('{{csrf_token}}', escapeHtml(req.csrfToken));
     html = html.replace('{{user_email}}', escapeHtml(req.session.user.email));
     html = html.replace('{{user_role}}', escapeHtml(req.session.user.role));
     html = html.replace(
@@ -83,6 +84,7 @@ router.get('/events', async (req, res) => {
           if (isRegistered) {
             actionButton = `
               <form action="/events/${event.id}/cancel" method="POST" style="margin-top: var(--space-4);">
+                <input type="hidden" name="csrf_token" value="${escapeHtml(req.csrfToken)}">
                 <button type="submit" class="btn btn-danger">Cancel registration</button>
               </form>
             `;
@@ -95,6 +97,7 @@ router.get('/events', async (req, res) => {
           } else {
             actionButton = `
               <form action="/events/${event.id}/signup" method="POST" style="margin-top: var(--space-4);">
+                <input type="hidden" name="csrf_token" value="${escapeHtml(req.csrfToken)}">
                 <button type="submit" class="btn btn-success">Sign Up</button>
               </form>
             `;
@@ -104,6 +107,7 @@ router.get('/events', async (req, res) => {
             <div style="display: flex; gap: var(--space-2); margin-top: var(--space-4);">
               <a href="/events/${event.id}/edit" class="btn" style="background: #0c7489;">Edit Event</a>
               <form action="/events/${event.id}/delete" method="POST" style="margin: 0;">
+                <input type="hidden" name="csrf_token" value="${escapeHtml(req.csrfToken)}">
                 <button type="submit" class="btn btn-danger" onclick="return confirm('Are you sure you want to delete this event?');">Delete Event</button>
               </form>
             </div>
@@ -137,6 +141,7 @@ router.get('/events/new', (req, res) => {
     return res.status(403).send('Forbidden');
   }
   let html = fs.readFileSync(createEventHtmlPath, 'utf8');
+  html = html.replace('{{csrf_token}}', escapeHtml(req.csrfToken));
   const error = req.query.error;
   const errorHtml = error ? `<div class="error">${escapeHtml(error)}</div>` : '';
   html = html.replace('{{error_html}}', errorHtml);
@@ -148,6 +153,7 @@ router.get('/events/:id/edit', (req, res) => {
     return res.status(403).send('Forbidden');
   }
   let html = fs.readFileSync(editEventHtmlPath, 'utf8');
+  html = html.replace('{{csrf_token}}', escapeHtml(req.csrfToken));
   res.send(html);
 });
 
@@ -214,7 +220,7 @@ router.post('/events', async (req, res) => {
       title,
       description,
       date,
-      parseInt(capacity, 10),
+      capacity,
       req.session.user.role
     );
     if (!result.success) {
@@ -239,7 +245,7 @@ router.post('/events/:id', async (req, res) => {
       title,
       description,
       date,
-      parseInt(capacity, 10),
+      capacity,
       req.session.user.role
     );
     if (!result.success) {

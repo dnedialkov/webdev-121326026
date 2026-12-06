@@ -13,24 +13,35 @@ async function startServer(t) {
 async function signIn(baseUrl, authenticate, user, usersById) {
   usersById.set(user.id, user);
   authenticate.mock.mockImplementation(async () => ({ success: true, user }));
+  const loginPage = await fetch(`${baseUrl}/login`);
+  const loginCookie = loginPage.headers.get('set-cookie').split(';')[0];
+  const loginHtml = await loginPage.text();
+  const csrfToken = loginPage.headers.get('x-csrf-token');
   const response = await fetch(`${baseUrl}/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ email: user.email, password: 'password' }),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: loginCookie },
+    body: new URLSearchParams({ email: user.email, password: 'password', csrf_token: csrfToken }),
     redirect: 'manual'
   });
+  assert.equal(response.status, 302);
   assert.equal(response.status, 302);
   return response.headers.get('set-cookie').split(';')[0];
 }
 
 async function sendForm(baseUrl, path, cookie, fields) {
+  const pagePath = '/login';
+  const page = await fetch(`${baseUrl}${pagePath}`, {
+    headers: cookie ? { Cookie: cookie } : {}
+  });
+  const pageCookie = cookie || page.headers.get('set-cookie')?.split(';')[0];
+  const csrfToken = page.headers.get('x-csrf-token');
   return fetch(`${baseUrl}${path}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      ...(cookie ? { Cookie: cookie } : {})
+      ...(pageCookie ? { Cookie: pageCookie } : {})
     },
-    body: new URLSearchParams(fields),
+    body: new URLSearchParams({ ...fields, csrf_token: csrfToken }),
     redirect: 'manual'
   });
 }

@@ -35,6 +35,7 @@
         <h1>Create New Event</h1>
         {{error_html}}
         <form action="/events" method="POST">
+            <input type="hidden" name="csrf_token" value="{{csrf_token}}">
             <div class="form-group">
                 <label for="title">Title</label>
                 <input type="text" id="title" name="title" required>
@@ -82,7 +83,8 @@
             try {
                 const body = new URLSearchParams({
                     title,
-                    description: descriptionInput.value
+                    description: descriptionInput.value,
+                    csrf_token: document.querySelector('input[name="csrf_token"]').value
                 });
                 const response = await fetch('/api/events/generate-summary', {
                     method: 'POST',

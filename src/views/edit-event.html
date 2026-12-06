@@ -52,6 +52,7 @@
         <!-- Form Container -->
         <div id="form-container" class="form-container">
             <form id="edit-form">
+                <input type="hidden" name="csrf_token" value="{{csrf_token}}">
                 <div class="form-group">
                     <label for="title">Title</label>
                     <input type="text" id="title" name="title" required>
@@ -115,7 +116,11 @@
                 const response = await fetch('/api/events/generate-summary', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: new URLSearchParams({ title, description })
+                    body: new URLSearchParams({
+                        title,
+                        description,
+                        csrf_token: document.querySelector('input[name="csrf_token"]').value
+                    })
                 });
                 const result = await response.json();
                 if (!response.ok) {

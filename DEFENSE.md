@@ -35,7 +35,8 @@ re-register, then sign in as an organizer or admin and demonstrate create/edit/d
   naturally belonged to database invariants and could be enforced more reliably there.
 - Authentication and authorization: I use express-session, bcrypt password hashes, Google OAuth, and
   role checks in services. Public registration always creates a member. I rejected letting the browser
-  submit a role. I would change the auth design if sessions or secrets were exposed, or if a more
+  submit a role. Login, registration, and Google callback regenerate the session and issue a fresh CSRF token.
+  I would change the auth design if sessions or secrets were exposed, or if a more
   scalable stateless system were required.
 - The model, and why that one: I use Gemini `gemini-3.5-flash-lite` for an event summary and tags
   because it is the model specified for the project. Calls have a 5-second timeout and a deterministic
