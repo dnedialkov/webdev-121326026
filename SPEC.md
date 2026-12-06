@@ -21,7 +21,7 @@ Club events
 - Passwords are stored only as a hash, never as readable text.
 
 ## The model feature
-- Model: gemini-2.5-flash
+- Model: gemini-3.5-flash-lite
 - Input: Event title and raw description provided by organizer
 - Output: AI-generated polished event summary and category tags
 - When it fails: Displays an "AI service temporarily unavailable" message and loads a deterministic text fallback.

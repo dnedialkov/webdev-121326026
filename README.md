@@ -30,6 +30,35 @@ http://localhost:3000/api/auth/google/callback
 
 Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `PUBLIC_BASE_URL` in the hosting provider's environment settings. On Render, set `PUBLIC_BASE_URL` to `https://webdev-121326026.onrender.com`. Never commit the client secret. The login page's **Continue with Google** button starts the OAuth flow, and Google returns to the callback URL above.
 
+## Run the full app locally
+
+Docker Compose runs the app and a separate PostgreSQL database on your machine. The app's local `DATABASE_URL` points only to the Compose database; it does not use or change Render or Neon. The database is not exposed on a host port.
+
+On the first run, initialize the empty local database, then start the app:
+
+```bash
+docker compose --profile init run --build --rm db-init
+docker compose up --build
+```
+
+Open <http://localhost:3000>. The local database is seeded with `organizer@club.com` and `member@club.com`; both use the local seed password `password123`. To test admin-only screens locally, promote the seeded organizer in this local database:
+
+```bash
+docker compose exec db psql -U club_local -d club_events_local -c "UPDATE users SET role = 'admin' WHERE email = 'organizer@club.com'"
+```
+
+The database persists in a local Docker volume. Stop the app with **Ctrl+C**; `docker compose down` stops the containers and keeps local data. To intentionally reset only this local database, run `docker compose down -v` and repeat the first-run commands.
+
+**Important:** `db-init` runs `src/db/schema.sql`, which drops and recreates the application tables. Run it only once against the new local database (or after intentionally resetting its local volume). Never point it at Neon, Render, or any database with data to keep.
+
+Google sign-in and Gemini are optional locally. Without their keys, Google sign-in is unavailable and the model feature uses its deterministic fallback. To use Google sign-in locally, configure the localhost callback URL above and provide the Google credentials to Docker Compose through your local environment; do not put credentials in this repository. Compose also reads `GEMINI_API_KEY` from the local environment when supplied.
+
+The MCP server can use the same local database while the Compose database is running:
+
+```bash
+docker compose run --rm app npm run --silent mcp
+```
+
 ## What is already here
 
 | Path | What it is for |

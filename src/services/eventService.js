@@ -77,7 +77,7 @@ async function removeEvent(userId, eventId, role = 'organizer') {
 
 async function generateEventSummary(title, description, httpClient = fetch) {
   const apiKey = process.env.GEMINI_API_KEY;
-  const modelName = process.env.MODEL_NAME || 'gemini-2.5-flash';
+  const modelName = process.env.MODEL_NAME || 'gemini-3.5-flash-lite';
 
   if (!apiKey) {
     return { summary: description || title, tags: ['fallback', 'default'], source: 'fallback' };

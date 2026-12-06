@@ -218,7 +218,7 @@ test('event summary uses fake model output and falls back on API errors', async 
       tags: ['ai', 'polished'],
       source: 'ai'
     });
-    assert.match(requestUrl, /gemini-2\.5-flash:generateContent\?key=test-key$/);
+    assert.match(requestUrl, /gemini-3\.5-flash-lite:generateContent\?key=test-key$/);
 
     process.env.MODEL_NAME = 'test-model';
     await eventService.generateEventSummary('Title', 'Description', fakeClient);
