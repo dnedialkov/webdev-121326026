@@ -1,0 +1,83 @@
+:root {
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+}
+
+.theme-toggle {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1000;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid #b7bec7;
+    border-radius: 999px;
+    background: #fff;
+    color: #24292e;
+    font: 700 0.9rem system-ui, sans-serif;
+    cursor: pointer;
+}
+
+.theme-toggle:focus-visible {
+    outline: 3px solid #4c9aff;
+    outline-offset: 3px;
+}
+
+:root[data-theme="dark"] body {
+    background: #111827 !important;
+    color: #e5e7eb;
+}
+
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .container,
+:root[data-theme="dark"] .event-card {
+    background: #1f2937 !important;
+    color: #e5e7eb;
+    border-color: #374151 !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+}
+
+:root[data-theme="dark"] h1,
+:root[data-theme="dark"] h2,
+:root[data-theme="dark"] .event-title,
+:root[data-theme="dark"] label,
+:root[data-theme="dark"] .event-desc,
+:root[data-theme="dark"] .user-info {
+    color: #f3f4f6 !important;
+}
+
+:root[data-theme="dark"] .event-meta,
+:root[data-theme="dark"] .loading,
+:root[data-theme="dark"] .empty,
+:root[data-theme="dark"] .back a,
+:root[data-theme="dark"] .links a {
+    color: #cbd5e1 !important;
+}
+
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select {
+    background: #111827;
+    color: #f9fafb;
+    border-color: #4b5563 !important;
+}
+
+:root[data-theme="dark"] .google-link {
+    background: #1f2937;
+    color: #e5e7eb;
+    border-color: #4b5563;
+}
+
+:root[data-theme="dark"] .theme-toggle {
+    background: #1f2937;
+    color: #f9fafb;
+    border-color: #4b5563;
+}
+
+:root[data-theme="dark"] header {
+    border-bottom-color: #374151 !important;
+}

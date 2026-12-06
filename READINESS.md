@@ -19,8 +19,8 @@
 ## 4. Four states of one screen
 
 - The Edit Event page has a loading message, a populated form, and an error message in its browser-side code. It also contains empty-state markup, but that state is not reached for a missing event: the API returns 404 and the page handles every non-2xx response as an error.
-- I have not verified all four states visually. The supplied HAR does not contain a request to `/api/events/:id`, and it cannot show what was rendered on screen.
-- How I checked: read `src/views/edit-event.html` and `src/routes/events.js`; searched the supplied HAR for requests to `/api/events/`.
+- Three supplied screenshots are available in the evidence section below: login, organizer events, and member events. They do not show loading, empty, error and success states of the Edit Event screen.
+- How I checked: read `src/views/edit-event.html` and `src/routes/events.js`; searched the supplied HAR for requests to `/api/events/`; reviewed the supplied login and events screenshots.
 
 ## 5. Request waterfall
 
@@ -47,6 +47,9 @@
    - How I checked: inspected `src/views/edit-event.html`, `src/routes/events.js`, and the supplied HAR; the capture has no edit-page API request.
 5. **The model helper is not wired into the event flow.** The helper exists and has tests, but no application route calls it, so users do not receive its generated summary or fallback.
    - How I checked: ran `rg -n 'generateEventSummary' src`; references are in the service and its tests, not in a route.
+6. **The UI checklist and screenshot evidence are not complete.** Most items in `docs/UI.md` remain unticked because the live pages could not be visually exercised for every viewport and interaction state. Only the login labels and title/lang markup are verified in source and live HTML. The supplied screenshots show login, organizer events and member events, but not the Edit Event screen's loading, empty, error and success states or the model thinking/failure states; the dark-mode decision is still open.
+   - Next step: open the live site in a browser, test each checklist item at the stated viewport sizes and interaction states, capture the required screenshots in `docs/ui/`, and update the checklist only for behaviors you can demonstrate.
+   - How I checked: ran `node checks/ex4.mjs`, fetched the live `/login` HTML with `curl`, inspected `src/views/*.html`, reviewed the supplied screenshots, and added them under `docs/ui/`. The live `/health` endpoint responds, but HTTP/HAR evidence alone does not show all rendered UI states.
 
 ## 8. Model feature
 

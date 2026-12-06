@@ -45,3 +45,10 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Checkpoints: `npm run coverage` passed, including 100% service coverage and the 80% overall line-coverage gate.
 - Went wrong: The first focused test run lacked Google client configuration in one test; the test setup was corrected and the full coverage command passed.
 - Changed by hand: Added state-checked Google OAuth, verified-email account matching/creation, secure session regeneration, callback setup documentation, and AC-15 tests. No dependencies or secrets were added.
+
+## 2026-12-06 · Record UI verification limits
+- Goal: Complete the UI checklist and re-run the Exercise 4 self-check.
+- Delegated: None.
+- Checkpoints: The deployed `/health` endpoint returned 200 with `{"status":"ok","db":"ok"}`. `node checks/ex4.mjs` passed 32/34 checks; the remaining failures concern unticked UI items and missing screenshot evidence.
+- Went wrong: No browser executable was available, so I could not demonstrate UI behavior or capture screenshots. I did not make a deployment claim that turned out to be false, and found no such false claim during this session.
+- Changed by hand: Added honest verification notes to `docs/UI.md` and documented the remaining UI and screenshot work in `READINESS.md`. `course.json` already contained the live URL.

@@ -62,6 +62,10 @@ test('event pages enforce access and render member, organizer, and empty event l
     { headers: { Cookie: memberCookie } }
   );
   const memberHtml = await memberPage.text();
+  assert.match(memberHtml, /<title>Upcoming Events - Club Events<\/title>/);
+  assert.doesNotMatch(memberHtml, /Rollback Check/);
+  assert.match(memberHtml, /href="\/theme\.css"/);
+  assert.match(memberHtml, /src="\/theme\.js"/);
   assert.match(memberHtml, /&lt;registered&gt;/);
   assert.match(memberHtml, /A &amp; B/);
   assert.match(memberHtml, /Cancel registration/);
