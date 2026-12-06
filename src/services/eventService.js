@@ -99,7 +99,7 @@ async function generateEventSummary(title, description, httpClient = fetch) {
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text || description;
     return { summary: text, tags: ['ai', 'polished'], source: 'ai' };
   } catch (err) {
-    // AI service temporarily unavailable fallback heuristic default
+    console.error('Gemini summary unavailable:', err instanceof Error ? err.message : 'Unknown model error');
     return { summary: description || title, tags: ['fallback', 'default', 'heuristic'], source: 'fallback' };
   }
 }
