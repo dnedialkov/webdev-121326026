@@ -35,6 +35,118 @@ async function sendForm(baseUrl, path, cookie, fields) {
   });
 }
 
+test('AC-5 organizer who edits another organizer event receives Forbidden and no update occurs', async (t) => {
+  const baseUrl = await startServer(t);
+  const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = new Map();
+  t.mock.method(authService, 'getCurrentUser', async (id) => usersById.get(id) || null);
+  const update = t.mock.method(eventService, 'updateExistingEvent', async () => ({
+    success: false,
+    status: 403,
+    error: 'Forbidden'
+  }));
+  const organizer = { id: 9, email: 'organizer@example.com', role: 'organizer' };
+  const cookie = await signIn(baseUrl, authenticate, organizer, usersById);
+
+  const response = await sendForm(baseUrl, '/events/1', cookie, {
+    title: 'Changed',
+    description: 'No owner',
+    date: '2030-01-01',
+    capacity: '10'
+  });
+
+  assert.equal(response.status, 403);
+  assert.equal(await response.text(), 'Forbidden');
+  assert.equal(update.mock.callCount(), 1);
+  assert.equal(update.mock.calls[0].arguments[1], '1');
+});
+
+test('AC-8 member sees disabled Event Full button for a fully booked event', async (t) => {
+  const baseUrl = await startServer(t);
+  const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = new Map();
+  t.mock.method(authService, 'getCurrentUser', async (id) => usersById.get(id) || null);
+  t.mock.method(eventService, 'listUpcomingEvents', async () => [
+    { id: 1, title: 'Full event', description: '', date: '2030-01-01', capacity: 1, free_places: 0, organizer_id: 9 }
+  ]);
+  t.mock.method(eventService, 'getUserRegistrations', async () => new Set());
+  const cookie = await signIn(baseUrl, authenticate, {
+    id: 7,
+    email: 'member@example.com',
+    role: 'member'
+  }, usersById);
+
+  const page = await fetch(`${baseUrl}/events`, { headers: { Cookie: cookie } });
+  const html = await page.text();
+  assert.match(html, /<button type="button" class="btn btn-disabled" disabled>Event Full<\/button>/);
+  assert.doesNotMatch(html, />Sign Up</);
+});
+
+test('AC-9 visitor opening events without a session is redirected to login', async (t) => {
+  const baseUrl = await startServer(t);
+  const response = await fetch(`${baseUrl}/events`, { redirect: 'manual' });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), '/login');
+});
+
+test('AC-10 signed-in seeded account sees three seeded events with free places', async (t) => {
+  const baseUrl = await startServer(t);
+  const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = new Map();
+  t.mock.method(authService, 'getCurrentUser', async (id) => usersById.get(id) || null);
+  t.mock.method(eventService, 'listUpcomingEvents', async () => [
+    { id: 1, title: 'Coding Workshop 101', description: '', date: '2030-01-01', capacity: 20, free_places: 20, organizer_id: 9 },
+    { id: 2, title: 'AI Meetup', description: '', date: '2030-01-02', capacity: 15, free_places: 15, organizer_id: 9 },
+    { id: 3, title: 'Web Security Talk', description: '', date: '2030-01-03', capacity: 10, free_places: 10, organizer_id: 9 }
+  ]);
+  t.mock.method(eventService, 'getUserRegistrations', async () => new Set());
+  const cookie = await signIn(baseUrl, authenticate, {
+    id: 7,
+    email: 'member@club.com',
+    role: 'member'
+  }, usersById);
+
+  const html = await (await fetch(`${baseUrl}/events`, { headers: { Cookie: cookie } })).text();
+  assert.match(html, /Coding Workshop 101/);
+  assert.match(html, /AI Meetup/);
+  assert.match(html, /Web Security Talk/);
+  assert.equal((html.match(/Free Places:/g) || []).length, 3);
+  assert.match(html, /<strong>20<\/strong> \/ 20/);
+  assert.match(html, /<strong>15<\/strong> \/ 15/);
+  assert.match(html, /<strong>10<\/strong> \/ 10/);
+});
+
+test('AC-11 deleting an event and reloading the list reduces the displayed event count', async (t) => {
+  const baseUrl = await startServer(t);
+  const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = new Map();
+  t.mock.method(authService, 'getCurrentUser', async (id) => usersById.get(id) || null);
+  let events = [
+    { id: 1, title: 'First', description: '', date: '2030-01-01', capacity: 5, free_places: 5, organizer_id: 9 },
+    { id: 2, title: 'Second', description: '', date: '2030-01-02', capacity: 5, free_places: 5, organizer_id: 9 },
+    { id: 3, title: 'Third', description: '', date: '2030-01-03', capacity: 5, free_places: 5, organizer_id: 9 }
+  ];
+  t.mock.method(eventService, 'listUpcomingEvents', async () => events);
+  t.mock.method(eventService, 'getUserRegistrations', async () => new Set());
+  t.mock.method(eventService, 'removeEvent', async () => {
+    events = events.filter((event) => event.id !== 1);
+    return { success: true };
+  });
+  const cookie = await signIn(baseUrl, authenticate, {
+    id: 9,
+    email: 'organizer@example.com',
+    role: 'organizer'
+  }, usersById);
+
+  const before = await (await fetch(`${baseUrl}/events`, { headers: { Cookie: cookie } })).text();
+  assert.equal((before.match(/class="event-card"/g) || []).length, 3);
+
+  await sendForm(baseUrl, '/events/1/delete', cookie, {});
+  const after = await (await fetch(`${baseUrl}/events`, { headers: { Cookie: cookie } })).text();
+  assert.equal((after.match(/class="event-card"/g) || []).length, 2);
+  assert.doesNotMatch(after, /First/);
+});
+
 test('model summary endpoint requires an organizer and returns AI or fallback suggestions', async (t) => {
   const baseUrl = await startServer(t);
   const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));

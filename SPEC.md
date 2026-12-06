@@ -122,6 +122,11 @@ Confirm exactly one intended account was updated. For a fresh database, `src/db/
 | Criterion | Test |
 | --- | --- |
 | AC-1 |  |
+| AC-5 | `AC-5 organizer who edits another organizer event receives Forbidden and no update occurs` |
+| AC-8 | `AC-8 member sees disabled Event Full button for a fully booked event` |
+| AC-9 | `AC-9 visitor opening events without a session is redirected to login` |
+| AC-10 | `AC-10 signed-in seeded account sees three seeded events with free places` |
+| AC-11 | `AC-11 deleting an event and reloading the list reduces the displayed event count` |
 | AC-15 | Google OAuth route and service tests |
 | AC-16 | `AC-16 registration always creates a member and ignores a submitted role` |
 | AC-17 | `AC-17 event pages enforce access and render member, organizer, admin, and empty event lists`; event service tests |

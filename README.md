@@ -59,6 +59,10 @@ The MCP server can use the same local database while the Compose database is run
 docker compose run --rm app npm run --silent mcp
 ```
 
+Set `MCP_TOKEN` and `MCP_USER_EMAIL` in the MCP process environment. `MCP_TOKEN` authenticates
+the MCP client; `MCP_USER_EMAIL` identifies the database account whose role and user id are used
+by event tools. Club-event tools reject requests when the token or mapped account is missing.
+
 ## What is already here
 
 | Path | What it is for |

@@ -6,7 +6,10 @@
     "my-project": {
       "command": "node",
       "args": ["mcp-server/server.js"],
-      "env": { "MCP_TOKEN": "$MCP_TOKEN" }
+      "env": {
+        "MCP_TOKEN": "$MCP_TOKEN",
+        "MCP_USER_EMAIL": "$MCP_USER_EMAIL"
+      }
     }
   }
 }

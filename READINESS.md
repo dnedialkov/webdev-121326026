@@ -39,8 +39,8 @@
 
 ## 7. Known gaps, ranked by risk
 
-1. **MCP identity is hard-coded.** The server uses a fixed user object, does not read `MCP_TOKEN`, and does not carry the actual caller's identity or role. This remains a design gap to resolve; no MCP behavior was changed as part of this review.
-   - How I checked: read `mcp-server/server.js`, `.vscode/mcp.json`, `.gemini/settings.json`, and `.env.example`. The client configs pass `MCP_TOKEN` to the process, but the server never consumes it.
+1. **MCP identity should be rechecked after deployment.** The server now requires `MCP_TOKEN` and `MCP_USER_EMAIL`, validates the token, resolves the email to the database account, and uses that account's id and role for event tools. This closes the hard-coded-user gap locally.
+   - How I checked: read `mcp-server/server.js`, `.vscode/mcp.json`, `.gemini/settings.json`, and `.env.example`; ran the MCP auth unit tests and the 12-check MCP conformance script.
 2. **The requested four states are not yet demonstrated on one screen.** The Edit Event page's empty state is effectively unreachable for a missing event, and the events list waits for database reads on the server without an in-page loading indicator.
    - How I checked: inspected `src/views/edit-event.html`, `src/routes/events.js`, and the supplied HAR; the capture has no edit-page API request.
 3. **The UI checklist and screenshot evidence are not complete.** Captures cover 380/768/1280 px events views, loading and 404 error on Edit Event, success on the events page, keyboard focus, and light/dark mode. The four states are not shown on one screen . Event-action and form button colors now meet 4.5:1 contrast against white based on WCAG 2 calculations; the shared stylesheet gives buttons and button-like links a 44 px minimum height. The existing Chrome DevTools capture predates these fixes and needs a fresh measurement after deployment. The model UI exists, but its thinking/failure/suggestion states still need current browser evidence. Dark mode is implemented and documented.
@@ -57,5 +57,5 @@
 ## 9. MCP
 
 - The server defines `list_events`, `create_event`, and `signup_event`, and these tools call functions in `src/services/eventService.js`. It also retains the Exercise 1 lecture tools.
-- MCP identity is currently a hard-coded user object; `MCP_TOKEN` is passed by the editor client configs and listed in `.env.example`, but is not consumed by `mcp-server/server.js`. The tools therefore do not identify the actual caller. `create_event` applies the service's role check to the hard-coded role, while `signup_event` uses the hard-coded user ID.
-- How I checked: read `mcp-server/server.js`, `.vscode/mcp.json`, `.gemini/settings.json`, `.env.example`, and the service functions it calls; searched the repository for `MCP_TOKEN`.
+- MCP identity uses `MCP_TOKEN` plus `MCP_USER_EMAIL`; the server validates the token and resolves public id/email/role through `authService.getUserByEmail` before club-event tools run. It no longer uses a hard-coded MCP user.
+- How I checked: read `mcp-server/server.js`, `.vscode/mcp.json`, `.gemini/settings.json`, `.env.example`, and the auth/event services; ran `node --test src/services/mcpAuthentication.test.js` and the MCP conformance check.
