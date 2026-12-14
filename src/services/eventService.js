@@ -76,11 +76,11 @@ async function createNewEvent(organizerId, title, description, date, capacity, r
     return validation;
   }
   const event = await eventRepo.createEvent(
-    title.trim(),
-    description,
-    validation.date,
-    validation.capacity,
-    organizerId
+      title.trim(),
+      description,
+      validation.date,
+      validation.capacity,
+      organizerId
   );
   return { success: true, event };
 }
@@ -105,11 +105,11 @@ async function updateExistingEvent(userId, eventId, title, description, date, ca
     return { success: false, status: 400, error: 'Capacity cannot be less than current registrations' };
   }
   const updated = await eventRepo.updateEvent(
-    eventId,
-    title.trim(),
-    description,
-    validation.date,
-    validation.capacity
+      eventId,
+      title.trim(),
+      description,
+      validation.date,
+      validation.capacity
   );
   return { success: true, event: updated };
 }
@@ -150,7 +150,10 @@ async function generateEventSummary(title, description, httpClient = fetch) {
       throw new Error(`API error: ${res.status}`);
     }
     const data = await res.json();
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || description;
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (typeof text !== 'string' || !text.trim()) {
+      throw new Error('Model response did not contain summary text');
+    }
     return { summary: text, tags: ['ai', 'polished'], source: 'ai' };
   } catch (err) {
     console.error('Gemini summary unavailable:', err instanceof Error ? err.message : 'Unknown model error');
