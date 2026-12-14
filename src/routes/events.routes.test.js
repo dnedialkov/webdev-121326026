@@ -222,6 +222,30 @@ test('model summary endpoint requires an organizer and returns AI or fallback su
   });
 });
 
+test('R4: an unexpected summary service error returns an error response', async (t) => {
+  const baseUrl = await startServer(t);
+  const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
+  const usersById = new Map();
+  t.mock.method(authService, 'getCurrentUser', async (id) => usersById.get(id) || null);
+  t.mock.method(eventService, 'generateEventSummary', async () => {
+    throw new Error('Unexpected summary service failure');
+  });
+  t.mock.method(console, 'error', () => {});
+
+  const organizerCookie = await signIn(baseUrl, authenticate, {
+    id: 9,
+    email: 'organizer@example.com',
+    role: 'organizer'
+  }, usersById);
+  const response = await sendForm(baseUrl, '/api/events/generate-summary', organizerCookie, {
+    title: 'Workshop',
+    description: 'Details'
+  });
+
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { error: 'AI service temporarily unavailable' });
+});
+
 test('AC-17 event pages enforce access and render member, organizer, admin, and empty event lists', async (t) => {
   const baseUrl = await startServer(t);
   const authenticate = t.mock.method(authService, 'authenticateUser', async () => ({ success: false }));
