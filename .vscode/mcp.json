@@ -5,7 +5,10 @@
       "type": "stdio",
       "command": "node",
       "args": ["mcp-server/server.js"],
-      "env": { "MCP_TOKEN": "${env:MCP_TOKEN}" }
+      "env": {
+        "MCP_TOKEN": "${env:MCP_TOKEN}",
+        "MCP_USER_EMAIL": "${env:MCP_USER_EMAIL}"
+      }
     }
   }
 }

@@ -32,6 +32,15 @@ async function getCurrentUser(userId) {
   return user ? { id: user.id, email: user.email, role: user.role } : null;
 }
 
+async function getUserByEmail(email) {
+  if (!email) {
+    return null;
+  }
+
+  const user = await userRepo.findByEmail(email);
+  return user ? { id: user.id, email: user.email, role: user.role } : null;
+}
+
 async function registerUser(email, password) {
   if (!email || !password) {
     return { success: false, error: 'Email and password are required' };
@@ -86,6 +95,7 @@ async function authenticateGoogleUser(email) {
 module.exports = {
   authenticateUser,
   getCurrentUser,
+  getUserByEmail,
   registerUser,
   authenticateGoogleUser
 };

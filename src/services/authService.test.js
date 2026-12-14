@@ -20,6 +20,25 @@ test('session user lookup returns only public fields and handles deleted users',
   assert.equal(await authService.getCurrentUser(2), null);
 });
 
+test('MCP user lookup returns only public fields and handles unknown email', async (t) => {
+  const findByEmail = t.mock.method(userRepo, 'findByEmail', async () => ({
+    id: 12,
+    email: 'organizer@example.com',
+    role: 'organizer',
+    password_hash: 'secret'
+  }));
+  assert.deepEqual(await authService.getUserByEmail('organizer@example.com'), {
+    id: 12,
+    email: 'organizer@example.com',
+    role: 'organizer'
+  });
+  assert.equal(findByEmail.mock.callCount(), 1);
+
+  findByEmail.mock.mockImplementation(async () => null);
+  assert.equal(await authService.getUserByEmail('missing@example.com'), null);
+  assert.equal(await authService.getUserByEmail(''), null);
+});
+
 test('AC-4 authentication rejects missing credentials and unknown users', async (t) => {
   const findByEmail = t.mock.method(userRepo, 'findByEmail', async () => null);
 

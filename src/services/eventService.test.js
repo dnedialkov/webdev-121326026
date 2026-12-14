@@ -37,20 +37,58 @@ test('AC-3 cancelling a registration reports when absent and deletes it when pre
   assert.deepEqual(deleteRegistration.mock.calls[0].arguments, [7, 1]);
 });
 
-test('AC-2 creating an event validates required fields and forwards valid values', async (t) => {
+test('AC-2 creating an event validates required fields, date and capacity and forwards valid values', async (t) => {
   const createEvent = t.mock.method(eventRepo, 'createEvent', async () => ({ id: 3 }));
 
   assert.deepEqual(await eventService.createNewEvent(10, '', 'Desc', '2027-01-01', 5), {
     success: false,
+    status: 400,
     error: 'Title, date and capacity are required'
   });
   assert.deepEqual(await eventService.createNewEvent(10, 'Title', 'Desc', '', 5), {
     success: false,
+    status: 400,
     error: 'Title, date and capacity are required'
   });
   assert.deepEqual(await eventService.createNewEvent(10, 'Title', 'Desc', '2027-01-01', 0), {
     success: false,
-    error: 'Title, date and capacity are required'
+    status: 400,
+    error: 'Capacity must be a positive whole number'
+  });
+  assert.deepEqual(await eventService.createNewEvent(10, 'Title', 'Desc', '2027-01-01', -1), {
+    success: false,
+    status: 400,
+    error: 'Capacity must be a positive whole number'
+  });
+  assert.deepEqual(await eventService.createNewEvent(10, 'Title', 'Desc', '2027-01-01', 1.5), {
+    success: false,
+    status: 400,
+    error: 'Capacity must be a positive whole number'
+  });
+  assert.deepEqual(await eventService.createNewEvent(10, 'Title', 'Desc', '2027-01-01', '5places'), {
+    success: false,
+    status: 400,
+    error: 'Capacity must be a positive whole number'
+  });
+  assert.deepEqual(await eventService.createNewEvent(10, 'Title', 'Desc', 'not-a-date', 5), {
+    success: false,
+    status: 400,
+    error: 'A valid event date is required'
+  });
+  assert.deepEqual(await eventService.createNewEvent(10, 'Title', 'Desc', 123, 5), {
+    success: false,
+    status: 400,
+    error: 'A valid event date is required'
+  });
+  assert.deepEqual(await eventService.createNewEvent(10, 'Title', 'Desc', new Date('invalid'), 5), {
+    success: false,
+    status: 400,
+    error: 'A valid event date is required'
+  });
+  assert.deepEqual(await eventService.createNewEvent(10, 'Title', 'Desc', '2020-01-01', 5), {
+    success: false,
+    status: 400,
+    error: 'Event date cannot be in the past'
   });
   assert.deepEqual(await eventService.createNewEvent(10, 'Title', 'Desc', '2027-01-01', 5), {
     success: true,
@@ -69,8 +107,8 @@ test('AC-2 creating an event validates required fields and forwards valid values
     error: 'Forbidden'
   });
   assert.deepEqual(
-    await eventService.createNewEvent(10, 'Title', 'Desc', '2027-01-01', 5, 'admin'),
-    { success: true, event: { id: 3 } }
+      await eventService.createNewEvent(10, 'Title', 'Desc', '2027-01-01', 5, 'admin'),
+      { success: true, event: { id: 3 } }
   );
 });
 
@@ -100,6 +138,21 @@ test('AC-12, AC-13, AC-14, and AC-17 updating an event rejects invalid cases and
   });
 
   event.organizer_id = 10;
+  assert.deepEqual(await eventService.updateExistingEvent(10, 1, 'Updated', 'Desc', future, 0), {
+    success: false,
+    status: 400,
+    error: 'Capacity must be a positive whole number'
+  });
+  assert.deepEqual(await eventService.updateExistingEvent(10, 1, 'Updated', 'Desc', future, '5places'), {
+    success: false,
+    status: 400,
+    error: 'Capacity must be a positive whole number'
+  });
+  assert.deepEqual(await eventService.updateExistingEvent(10, 1, 'Updated', 'Desc', 'not-a-date', 5), {
+    success: false,
+    status: 400,
+    error: 'A valid event date is required'
+  });
   assert.deepEqual(await eventService.updateExistingEvent(10, 1, 'Updated', 'Desc', past, 5), {
     success: false,
     status: 400,
@@ -125,8 +178,8 @@ test('AC-12, AC-13, AC-14, and AC-17 updating an event rejects invalid cases and
   });
   event.organizer_id = 20;
   assert.deepEqual(
-    await eventService.updateExistingEvent(10, 1, 'Updated', 'Desc', future, 2, 'admin'),
-    { success: true, event: { id: 1, title: 'Updated' } }
+      await eventService.updateExistingEvent(10, 1, 'Updated', 'Desc', future, 2, 'admin'),
+      { success: true, event: { id: 1, title: 'Updated' } }
   );
 });
 
@@ -162,7 +215,7 @@ test('AC-7 and AC-17 removing an event rejects unauthorized users and lets admin
 
 async function withEnvironment(t, values, run) {
   const previous = Object.fromEntries(
-    Object.keys(values).map((key) => [key, process.env[key]])
+      Object.keys(values).map((key) => [key, process.env[key]])
   );
   for (const [key, value] of Object.entries(values)) {
     if (value === undefined) {
@@ -225,26 +278,6 @@ test('event summary uses fake model output and falls back on API errors', async 
     assert.match(requestUrl, /test-model:generateContent\?key=test-key$/);
     delete process.env.MODEL_NAME;
 
-    const incompleteResponses = [
-      {},
-      { candidates: [] },
-      { candidates: [{}] },
-      { candidates: [{ content: {} }] },
-      { candidates: [{ content: { parts: [] } }] },
-      { candidates: [{ content: { parts: [{}] } }] }
-    ];
-    for (const response of incompleteResponses) {
-      const fakeEmptyClient = async () => ({
-        ok: true,
-        json: async () => response
-      });
-      assert.deepEqual(await eventService.generateEventSummary('Title', 'Description', fakeEmptyClient), {
-        summary: 'Description',
-        tags: ['ai', 'polished'],
-        source: 'ai'
-      });
-    }
-
     const failedClient = async () => ({ ok: false, status: 503 });
     assert.deepEqual(await eventService.generateEventSummary('Title', 'Description', failedClient), {
       summary: 'Description',
@@ -263,5 +296,30 @@ test('event summary uses fake model output and falls back on API errors', async 
       tags: ['fallback', 'default', 'heuristic'],
       source: 'fallback'
     });
+  });
+});
+
+test('R2: event summary uses fallback when a successful model response has no usable text', async (t) => {
+  await withEnvironment(t, { GEMINI_API_KEY: 'test-key' }, async () => {
+    const responses = [
+      {},
+      { candidates: [] },
+      { candidates: [{}] },
+      { candidates: [{ content: {} }] },
+      { candidates: [{ content: { parts: [] } }] },
+      { candidates: [{ content: { parts: [{}] } }] },
+      { candidates: [{ content: { parts: [{ text: '   ' }] } }] }
+    ];
+
+    for (const response of responses) {
+      const fakeClient = async () => ({
+        ok: true,
+        json: async () => response
+      });
+
+      const result = await eventService.generateEventSummary('Title', 'Description', fakeClient);
+      assert.equal(result.source, 'fallback', JSON.stringify(response));
+      assert.equal(result.summary, 'Description', JSON.stringify(response));
+    }
   });
 });

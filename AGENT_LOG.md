@@ -52,3 +52,24 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Checkpoints: The deployed `/health` endpoint returned 200 with `{"status":"ok","db":"ok"}`. `node checks/ex4.mjs` passed 32/34 checks; the remaining failures concern unticked UI items and missing screenshot evidence.
 - Went wrong: No browser executable was available, so I could not demonstrate UI behavior or capture screenshots. I did not make a deployment claim that turned out to be false, and found no such false claim during this session.
 - Changed by hand: Added honest verification notes to `docs/UI.md` and documented the remaining UI and screenshot work in `READINESS.md`. `course.json` already contained the live URL.
+
+## 2026-12-14 · Exercise 5 self-review and test-first fixes
+- Goal: Review Club Events locally and verify the corrections on the `tests` branch.
+- Delegated: ChatGPT reviewed the code, prepared regression tests for R2–R4, and helped reconcile the hand-in documents with the commit history.
+- Checkpoints: R2 records the empty Gemini response in `4fe0fb7` and its fix in `c6c972f`. R3 records the form contrast check in `3f7c8b5` and the fix in `b4b039c`. R4 records the summary route error test in `9933925` and its fix in `10d765c`.
+- Went wrong: The browser still showed the old contrast until the application container was rebuilt.
+- Changed by hand: Ran the tests and committed each test separately from its fix. Measured the original error contrast with Chrome DevTools and rechecked the local page after rebuilding.
+
+## 2026-12-14 · Copilot review of main
+- Goal: Obtain a separate review of the project.
+- Checkpoints: The report described the older `main` code. Its findings about the fixed MCP user, session handling, CSRF, and event validation were compared with the relevant code in `tests`.
+- Went wrong: The comparison used different baseline commits, so this report cannot provide a second precision measurement on `79091a8`. A repeat Copilot session was unavailable.
+
+## 2026-12-14 · Gemini review attempt
+- Goal: Review commit `79091a8` independently, focusing on HTTP and MCP rules, layer boundaries, Gemini, and accessibility.
+- Went wrong: Gemini stopped without returning findings. There was no reported usage data for this attempt.
+
+## Date not recorded · Additional incomplete Gemini attempt
+- Goal: Attempt Exercise 5 with Gemini CLI.
+- Checkpoints: Recovered the session statistics. The CLI reports 48m 36s elapsed, 54 tool calls, 72 model requests, 1,717,930 input tokens including 1,231,715 cache reads, and 3,348 output tokens.
+- Went wrong: The session did not deliver a completed review. The CLI reports 31 added lines, but the statistics do not identify their file or show that they were kept.

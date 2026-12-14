@@ -30,7 +30,13 @@
     <main class="container">
         <header>
             <h1>Manage Users</h1>
-            <a href="/events" class="btn">Back to events</a>
+            <div>
+                <a href="/events" class="btn">Back to events</a>
+                <form action="/logout" method="POST" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+                    <button type="submit" class="btn btn-danger">Sign Out</button>
+                </form>
+            </div>
         </header>
         {{message_html}}
         <table>

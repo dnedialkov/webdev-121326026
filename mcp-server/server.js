@@ -2,12 +2,38 @@ const readline = require('node:readline');
 const fs = require('node:fs');
 const path = require('node:path');
 const eventService = require('../src/services/eventService');
+const authService = require('../src/services/authService');
+const { timingSafeEqual } = require('node:crypto');
 
 // The lectures, read once when the server starts.
 const lectures = JSON.parse(fs.readFileSync(path.join(__dirname, 'lectures.json'), 'utf8'));
 
-// Current authenticated user session token context for MCP
-let currentUser = { id: 1, email: 'member@club.com', role: 'member' };
+function configuredMcpUser() {
+  const token = process.env.MCP_TOKEN;
+  const email = process.env.MCP_USER_EMAIL;
+  if (!token || !email) {
+    return null;
+  }
+  return { token, email };
+}
+
+function tokensMatch(actual, expected) {
+  if (typeof actual !== 'string' || typeof expected !== 'string') {
+    return false;
+  }
+  const actualBytes = Buffer.from(actual);
+  const expectedBytes = Buffer.from(expected);
+  return actualBytes.length === expectedBytes.length &&
+    timingSafeEqual(actualBytes, expectedBytes);
+}
+
+async function resolveMcpUser(requestToken) {
+  const configured = configuredMcpUser();
+  if (!configured || !tokensMatch(requestToken, configured.token)) {
+    return null;
+  }
+  return await authService.getUserByEmail(configured.email);
+}
 
 // A tool result: one text part, and whether the tool failed.
 function textResult(id, text, isError) {
@@ -89,11 +115,6 @@ async function handle(msg) {
   if (msg.method === 'tools/call') {
     const name = msg.params.name;
     const args = msg.params.arguments || {};
-    // Authentication / user session check
-    const user = currentUser;
-    if (!user) {
-      return textResult(msg.id, 'Unauthorized: valid user token or session required', true);
-    }
 
     if (name === 'find_lecture') {
       const lecture = lectures.find((l) => l.number === args.number);
@@ -107,6 +128,10 @@ async function handle(msg) {
     }
     if (name === 'list_events') {
       try {
+        const user = await resolveMcpUser(process.env.MCP_TOKEN);
+        if (!user) {
+          return textResult(msg.id, 'Unauthorized: valid MCP_TOKEN and MCP_USER_EMAIL are required', true);
+        }
         const events = await eventService.listUpcomingEvents();
         return textResult(msg.id, JSON.stringify(events), false);
       } catch (err) {
@@ -115,6 +140,10 @@ async function handle(msg) {
     }
     if (name === 'create_event') {
       try {
+        const user = await resolveMcpUser(process.env.MCP_TOKEN);
+        if (!user) {
+          return textResult(msg.id, 'Unauthorized: valid MCP_TOKEN and MCP_USER_EMAIL are required', true);
+        }
         const result = await eventService.createNewEvent(
           user.id,
           args.title,
@@ -133,6 +162,10 @@ async function handle(msg) {
     }
     if (name === 'signup_event') {
       try {
+        const user = await resolveMcpUser(process.env.MCP_TOKEN);
+        if (!user) {
+          return textResult(msg.id, 'Unauthorized: valid MCP_TOKEN and MCP_USER_EMAIL are required', true);
+        }
         const result = await eventService.signupForEvent(user.id, args.eventId);
         if (!result.success) {
           return textResult(msg.id, result.error, true);
@@ -152,14 +185,21 @@ async function handle(msg) {
   return null;
 }
 
-const lines = readline.createInterface({ input: process.stdin });
+module.exports = {
+  handle,
+  resolveMcpUser,
+  configuredMcpUser,
+  tokensMatch
+};
 
-lines.on('line', async (line) => {
-  console.error('got: ' + line);
-  try {
-    const reply = await handle(JSON.parse(line));
-    if (reply) send(reply);
-  } catch (err) {
-    console.error('Error in MCP server:', err);
-  }
-});
+if (require.main === module) {
+  const lines = readline.createInterface({ input: process.stdin });
+  lines.on('line', async (line) => {
+    try {
+      const reply = await handle(JSON.parse(line));
+      if (reply) send(reply);
+    } catch (err) {
+      console.error('Error in MCP server:', err instanceof Error ? err.message : 'Unknown MCP error');
+    }
+  });
+}

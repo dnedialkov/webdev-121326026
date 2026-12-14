@@ -34,6 +34,7 @@ router.get('/admin/users', async (req, res) => {
       return res.status(result.status).send(result.error);
     }
     let html = fs.readFileSync(usersHtmlPath, 'utf8');
+    html = html.replace('{{csrf_token}}', escapeHtml(req.csrfToken));
     const rows = result.users.map((user) => {
       const ownAccount = user.id === req.session.user.id;
       const options = ['member', 'organizer', 'admin'].map((role) =>
@@ -43,11 +44,13 @@ router.get('/admin/users', async (req, res) => {
         ? '<span>Current account (protected)</span>'
         : `
           <form action="/admin/users/${user.id}/role" method="POST" class="inline-form">
+            <input type="hidden" name="csrf_token" value="${escapeHtml(req.csrfToken)}">
             <label class="sr-only" for="role-${user.id}">Role for ${escapeHtml(user.email)}</label>
             <select id="role-${user.id}" name="role">${options}</select>
             <button type="submit" class="btn">Save role</button>
           </form>
           <form action="/admin/users/${user.id}/delete" method="POST" class="inline-form">
+            <input type="hidden" name="csrf_token" value="${escapeHtml(req.csrfToken)}">
             <button type="submit" class="btn btn-danger" onclick="return confirm('Delete this user? Their registrations will be removed; events will remain.');">Delete user</button>
           </form>
         `;

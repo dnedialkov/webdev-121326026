@@ -16,7 +16,7 @@
         textarea { resize: vertical; height: 100px; }
         button { width: 100%; padding: var(--space-3); background: #1e7e34; color: white; border: none; border-radius: 4px; font-size: var(--font-size-base); cursor: pointer; }
         button:hover { background: #19692c; }
-        .error { color: #dc3545; background: #f8d7da; padding: var(--space-3); border-radius: 4px; margin-bottom: var(--space-4); text-align: center; }
+        .error { color: #721c24; background: #f8d7da; padding: var(--space-3); border-radius: 4px; margin-bottom: var(--space-4); text-align: center; }
         .back { text-align: center; margin-top: var(--space-4); }
         .back a { color: #007bff; text-decoration: none; }
         .back a:hover { text-decoration: underline; }
@@ -35,6 +35,7 @@
         <h1>Create New Event</h1>
         {{error_html}}
         <form action="/events" method="POST">
+            <input type="hidden" name="csrf_token" value="{{csrf_token}}">
             <div class="form-group">
                 <label for="title">Title</label>
                 <input type="text" id="title" name="title" required>
@@ -82,7 +83,8 @@
             try {
                 const body = new URLSearchParams({
                     title,
-                    description: descriptionInput.value
+                    description: descriptionInput.value,
+                    csrf_token: document.querySelector('input[name="csrf_token"]').value
                 });
                 const response = await fetch('/api/events/generate-summary', {
                     method: 'POST',

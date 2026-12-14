@@ -34,7 +34,10 @@
             </div>
             <div>
                 {{admin_actions_html}}
-                <a href="/logout" class="btn btn-danger">Sign Out</a>
+                <form action="/logout" method="POST" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+                    <button type="submit" class="btn btn-danger">Sign Out</button>
+                </form>
             </div>
         </header>
 

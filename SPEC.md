@@ -23,7 +23,7 @@ Club events
 ## The model feature
 - Model: gemini-3.5-flash-lite
 - Input: Event title and raw description provided by organizer
-- Output: AI-generated polished event summary and category tags
+- Output: An AI-generated summary with application-defined tags
 - When it fails: Displays an "AI service temporarily unavailable" message and loads a deterministic text fallback.
 
 ## Auth
@@ -43,6 +43,8 @@ Club events
 | `create_event` | Use this tool when an organizer requests to publish a new club event with a capacity limit. | Organizer or Admin |
 | `signup_event` | Use this tool when a member wants to register for an available club event. | Member |
 
+Signup authorization gap: the UI shows signup controls to members, but the HTTP and MCP handlers currently rely on account identity and the shared signup service lacks the member-only role check listed above. Capacity and duplicate registrations are checked in the repository transaction.
+
 ## UI
 - Stack: Node.js, Express, PostgreSQL, Vanilla CSS, and server-rendered HTML/JavaScript.
 - Screens:
@@ -59,11 +61,11 @@ A request for signing up for an event (`POST /events/:id/signup`) flows through 
 | --- | --- | --- | --- |
 | Login (`/login`) | Server | The route returns a small HTML form and can include a server-generated error message. | There is no app loading state; on navigation or form submission, the browser waits for the server response. |
 | Register (`/register`) | Server | The route returns the registration form; account creation and the resulting redirect happen on the server. | There is no app loading state; after submit, the browser waits for the response and redirect. |
-| Upcoming events, event details and member registration (`/events`) | Server | The route waits for both the event list and the signed-in user's registrations, then renders the event cards and the correct actions from current database state. | No page content or loading indicator is rendered by this route until those reads finish; the browser waits for the HTML response. An empty list renders “No upcoming events available.” |
+| Upcoming events, event details and member registration (`/events`) | Server | The route waits for both the event list and the signed-in user's registrations, then renders the event cards and the correct actions from current database state. | No page content or loading indicator is rendered by this route until those reads finish; the browser waits for the HTML response. An empty list displays role-specific guidance. |
 | Organizer event management (`/events`, `/events/new`) | Server | Owner-specific actions are included in the server-rendered event list, and the create form is returned as HTML without a client data request. | The list waits for its database reads before rendering. The create form has no initial data request or loading state; submitting it navigates and waits for the server response. |
 | Edit event (`/events/:id/edit`) | Server-delivered shell, then browser | The browser fetches the event after the page arrives, so it can keep a real loading state visible while fetching and switch to the populated form without first waiting for the event data. | “Loading event details...” is shown while `GET /api/events/:id` is pending; success shows the form and a failed request shows an error. The empty-state markup exists, but a missing event currently returns 404 and is handled as an error instead. |
 
-Event details and organizer management are not separate pages in this implementation: event details and member actions are part of `/events`, and organizer actions appear there or on the create/edit forms. Only the edit screen makes a client-side request after its HTML arrives. The observed Network HAR covers login, the events page, and signup/cancel form submissions; it does not demonstrate all four UI states or the edit screen's loading request.
+Event details and organizer management are not separate pages in this implementation: event details and member actions are part of `/events`, and organizer actions appear there or on the create/edit forms. The edit screen fetches the event after its HTML arrives. Both event forms request a summary when the organizer selects Generate AI summary. The observed Network HAR covers login, the events page, and signup/cancel form submissions; it does not demonstrate all four UI states or the edit screen's loading request.
 
 **Forward Request Path:**
 1. **Route Handler:** `src/routes/events.js` (receives the HTTP POST request, validates session authentication, and invokes `eventService.signupForEvent`).
@@ -121,13 +123,26 @@ Confirm exactly one intended account was updated. For a fresh database, `src/db/
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
-| AC-1 |  |
-| AC-15 | Google OAuth route and service tests |
+| AC-1 | `signup transaction handles missing, duplicate, full, successful, and failed transactions` (repository test covers the full-event case but its title lacks the AC-1 label) |
+| AC-2 | `AC-2 creating an event validates required fields, date and capacity and forwards valid values` |
+| AC-3 | `AC-3 cancelling a registration reports when absent and deletes it when present` |
+| AC-4 | `AC-4 authentication rejects missing credentials and unknown users` |
+| AC-5 | `AC-5 organizer who edits another organizer event receives Forbidden and no update occurs` |
+| AC-6 | `AC-6 registration validates required fields and rejects duplicate email` |
+| AC-7 | `AC-7 and AC-17 removing an event rejects unauthorized users and lets admins delete any event` |
+| AC-8 | `AC-8 member sees disabled Event Full button for a fully booked event` |
+| AC-9 | `AC-9 visitor opening events without a session is redirected to login` |
+| AC-10 | `AC-10 signed-in seeded account sees three seeded events with free places` |
+| AC-11 | `AC-11 deleting an event and reloading the list reduces the displayed event count` |
+| AC-12 | `AC-12 API updating event capacity lower than registrations returns 400` |
+| AC-13 | `AC-12, AC-13, AC-14, and AC-17 updating an event rejects invalid cases and lets admins edit any event` |
+| AC-14 | `AC-14 API updating a non-owned event returns 403` |
+| AC-15 | `AC-15 Google sign-in redirects to Google and creates an authenticated session after callback` |
 | AC-16 | `AC-16 registration always creates a member and ignores a submitted role` |
-| AC-17 | `AC-17 event pages enforce access and render member, organizer, admin, and empty event lists`; event service tests |
-| AC-18 | `AC-18` admin service and route tests |
+| AC-17 | `AC-17 event pages enforce access and render member, organizer, admin, and empty event lists` |
+| AC-18 | `AC-18 admin user page is protected and renders escaped accounts and actions` |
 | AC-19 | `AC-19 deleting a user preserves their events and removes their own registrations` |
-| AC-20 | `AC-20` admin service and repository tests |
+| AC-20 | `AC-20 user repository blocks removing the last admin and always releases the connection` |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
