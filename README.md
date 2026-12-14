@@ -1,6 +1,6 @@
 # Web Development course · your workspace
 
-This repository is your workspace for the whole course: Exercise 1 in `mcp-server/`, and your project (Exercises 2–5) in the rest of it. Everything runs in your browser through GitHub Codespaces, so nothing needs to be installed on your laptop.
+This repository is your workspace for the whole course: Exercise 1 in `mcp-server/`, and your project (Exercises 2–5) in the rest of it. The course workspace can run in GitHub Codespaces. The application also runs locally with Docker Compose.
 
 By the end you hand in one working application: a backend and a frontend over a real database, sign-in with a password **and** with a provider, a feature that uses a model, your own MCP server over the same data, a UI that holds up on a phone and a keyboard, and tests that trace to the criteria in your spec. The full target is on the course site under **Resources → The course project**, and the questions you will be asked about it are under **Resources → The defence**. Read both before you start Exercise 2.
 
@@ -41,7 +41,9 @@ docker compose --profile init run --build --rm db-init
 docker compose up --build
 ```
 
-Open <http://localhost:3000>. The local database is seeded with `organizer@club.com` and `member@club.com`; both use the local seed password `password123`. To test admin-only screens locally, promote the seeded organizer in this local database:
+Open <http://localhost:3000>. The local database is seeded with `organizer@club.com` and `member@club.com`. On a fresh database, both use the local seed password `password`. If you ran `src/db/fix_seed.js`, both use `password123` instead.
+
+To test admin-only screens locally, promote the seeded organizer in this local database:
 
 ```bash
 docker compose exec db psql -U club_local -d club_events_local -c "UPDATE users SET role = 'admin' WHERE email = 'organizer@club.com'"
@@ -56,12 +58,12 @@ Google sign-in and Gemini are optional locally. Without their keys, Google sign-
 The MCP server can use the same local database while the Compose database is running:
 
 ```bash
-docker compose run --rm app npm run --silent mcp
+docker compose run --rm -e MCP_TOKEN -e MCP_USER_EMAIL app npm run --silent mcp
 ```
 
-Set `MCP_TOKEN` and `MCP_USER_EMAIL` in the MCP process environment. `MCP_TOKEN` authenticates
-the MCP client; `MCP_USER_EMAIL` identifies the database account whose role and user id are used
-by event tools. Club-event tools reject requests when the token or mapped account is missing.
+Set `MCP_TOKEN` and `MCP_USER_EMAIL` in the terminal environment before running this command.
+The `-e` flags forward the values to the MCP process. Club-event tools require the token configuration
+and resolve the account by email to obtain its role and user ID. The stdio process uses one configured account.
 
 ## What is already here
 

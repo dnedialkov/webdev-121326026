@@ -9,8 +9,8 @@
 ## What it does
 Club Events is a web application for a student club: members sign in, browse upcoming events,
 register or cancel, while organizers create and edit events and admins manage events and user roles.
-For the demo, I will sign in as a member, show the event list and registration capacity, cancel and
-re-register, then sign in as an organizer or admin and demonstrate create/edit/delete authorization.
+For the demo on Render, I will sign in as a member, show the free places, cancel and re-register,
+then use an organizer or admin account to show event management and the AI summary preview.
 
 ## The three files I will open
 
@@ -30,23 +30,25 @@ re-register, then sign in as an organizer or admin and demonstrate create/edit/d
   dependencies and state machinery without a needed feature. I would reconsider a framework if the UI
   became highly interactive.
 - Where the rules live: I put business decisions in service modules and SQL in repository modules.
-  This keeps routes as transport and validation code rather than as a second place for authorization.
-  I rejected putting rules directly in routes or repositories. I would revise this boundary if a rule
-  naturally belonged to database invariants and could be enforced more reliably there.
+  Routes handle HTTP and session checks. The service checks event ownership and manager roles,
+  and the repository enforces signup capacity inside its PostgreSQL transaction. R4 illustrates
+  the boundary: the service supplies the fallback, while the route decides the HTTP response.
 - Authentication and authorization: I use express-session, bcrypt password hashes, Google OAuth, and
   role checks in services. Public registration always creates a member. I rejected letting the browser
   submit a role. Login, registration, and Google callback regenerate the session and issue a fresh CSRF token.
   I would change the auth design if sessions or secrets were exposed, or if a more
   scalable stateless system were required.
-- The model, and why that one: I use Gemini `gemini-3.5-flash-lite` for an event summary and tags
-  because it is the model specified for the project. Calls have a 5-second timeout and a deterministic
-  fallback. I rejected saving model output automatically. I would replace the provider or model if
-  latency, availability, cost, or output quality became unacceptable.
+- The model, and why that one: I use Gemini `gemini-3.5-flash-lite` by default to suggest an event
+  summary. The service sends the title and description and limits the request to five seconds.
+  The application supplies the tags. A missing, empty, or failed result uses the description or
+  title as a fallback. The form previews the suggestion and the organizer still controls what
+  gets saved. I would revisit the model if latency or output quality became a problem.
 - What the MCP server exposes, and what it deliberately does not: it exposes `list_events`,
   `create_event`, and `signup_event`, plus the course lecture tools. Every club-events tool calls
   `eventService`, not the database directly. It deliberately does not expose edit, delete, admin,
-  registration cancellation, or direct SQL operations. MCP calls require `MCP_TOKEN` and map
-  `MCP_USER_EMAIL` to the database account, so service authorization receives the real account id and role.
+  registration cancellation, or direct SQL operations. The local MCP process uses `MCP_TOKEN`
+  and `MCP_USER_EMAIL` from its environment and resolves the configured account in the database.
+  There is one configured identity per stdio process.
 - The database shape: users, events, and registrations are separate tables. Registrations enforce one
   registration per user/event with a unique constraint and cascade on event or user deletion; event
   ownership uses `ON DELETE SET NULL`. I rejected storing free-place counts, because the count should
@@ -55,28 +57,28 @@ re-register, then sign in as an organizer or admin and demonstrate create/edit/d
 
 ## How I know it works
 
-The full test suite passes: 64 tests, 64 passed, 0 failed. The targeted evidence includes
-`AC-16` for ignoring submitted roles, `AC-18` for admin role management, `AC-19` and `AC-20` for
-safe user deletion rules, `AC-15` for Google sign-in, and `AC-12`/`AC-13`/`AC-14`/`AC-17` for event
-updates and authorization. Service coverage is 100% for lines, branches, and functions; the overall
-coverage gate is at least 80% overall in the configured command. Coverage proves execution paths,
-not that the database, provider, or deployment is always available.
-
-I checked the deployed health endpoint and live login/events behavior, plus signup/cancel redirects
-and a 404 edit-state capture. The Exercise 5 self-check currently fails because `REVIEW.md` is missing,
-traceability entries for AC-5, AC-8, AC-9, AC-10, and AC-11 are missing, and the commit-history checks
-for test-first fixes are not satisfied.
+- R2: a fake Gemini response with no usable text caused the regression test to fail in
+  `4fe0fb7`. The same test passed in `c6c972f` and the full local run at that point passed 75 tests.
+- R3: Chrome DevTools showed a 3.39:1 contrast ratio on the create form's date error. The two
+  form tests cover the same colors. The change in `b4b039c` raises the ratio to 8.25:1, and I
+  rechecked the local page in the browser after rebuilding the application container.
+- R4: the test in `9933925` showed that an unexpected service error returned a fallback-shaped
+  HTTP 500 response. In `10d765c`, normal service fallback still returns 200, and an unexpected
+  failure returns 500 with a JSON error.
+- `npm run coverage` configures 100% line, branch, and function coverage for services and
+  80% overall line coverage. The definitive result for the final commit is the coverage job
+  in GitHub Actions. `node checks/ex5.mjs` checks the review structure and commit markers.
 
 ## What is wrong with it
 
-1. MCP authentication needs to be exercised in the deployed environment: the local implementation
-   requires `MCP_TOKEN` and `MCP_USER_EMAIL`, but production configuration and account mapping should be verified.
-2. The UI evidence is incomplete: loading/error/edit behavior is captured, but the four-state checklist
-   is not demonstrated on one screen and some model/UI states need fresh screenshots.
-3. Traceability and review evidence are incomplete: missing `REVIEW.md`, some SPEC test-name entries,
-   and the Exercise 5 commit-history requirements remain.
-4. The model feature depends on an external API; I use a timeout and fallback, but provider costs and
-   real production output quality are not measured.
+1. The signup controls are shown to members in the UI. The current signup handlers require an
+   account, and the shared signup service lacks a member-only role check.
+2. The Edit Event page has loading, populated and error states. Its empty state is not reached for
+   a missing event, which the API reports as a 404. The evidence covers several screens.
+3. The second AI review on the same baseline was not completed. Gemini stopped without findings,
+   and the available Copilot report covers an earlier version of `main`.
+4. Production model behavior and per-request cost still need verification on the final Render
+   version. Tests use a fake model client.
 
 ## The thing in this repository I did not write and cannot explain
 

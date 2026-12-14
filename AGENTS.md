@@ -29,10 +29,10 @@ that talks to the database directly is a second, unguarded way into your data: n
 
 ## The model feature
 <!-- Provider, env var, and the call site. -->
-- The provider is named in exactly one file: 
+- The Gemini provider call is in `src/services/eventService.js` and reads `GEMINI_API_KEY` and `MODEL_NAME`.
 - The key comes from an environment variable and is never committed or logged.
 - Every call has a timeout and a deterministic fallback, so the app still works when the provider is down or rate-limited.
-- The model's output is re-checked against real data before anything is saved or shown.
+- The service checks for non-empty summary text. The form escapes and previews it, and saving the event requires a form submission.
 - Tests never call the provider: they pass in a fake client.
 
 ## The MCP server

@@ -38,7 +38,7 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 - [x] **The focused element is visible.** A `:focus-visible` outline that is not switched off.
   - how I checked: used Tab in Chrome and captured the visible focus outline on event action buttons (see keyboard focus captures).
 - [x] **Text contrast is at least 4.5:1.** Name the tool you measured with.
-  - how I checked: Chrome DevTools reports 13.33:1 for event description text and 7.04:1 for the Sign In button; button color calculations also pass (lowest disabled button: 4.69:1). These are representative samples, not a full page-wide contrast audit.
+  - how I checked: Chrome DevTools reports 13.33:1 for event description text and 7.04:1 for the Sign In button; button color calculations also pass (lowest disabled button: 4.69:1). For R3, Chrome DevTools showed 3.39:1 on the create-form error. The current colors give 8.25:1 in the contrast test for both forms, and the create-form error was rechecked in the local browser. These measurements cover the sampled elements.
 - [x] **Every input has a label** a screen reader reads, not just placeholder text.
   - how I checked: fetched the live `/login` HTML with `curl`; the email and password inputs have matching `for`/`id` labels.
 - [x] **The page has a correct `<title>` and `lang`.**
@@ -49,9 +49,9 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 ## The model feature
 
 - [x] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
-  - how I checked: generate a summary on `/events/new`; the button changes to “Generating...” and an aria-live status announces “Thinking...”.
+  - how I checked: inspected the create and edit form scripts. They change the button to “Generating...” and update an aria-live status to “Thinking...”. A current screenshot is still missing.
 - [x] **It shows when it failed,** and the rest of the screen still works.
-  - how I checked: remove `GEMINI_API_KEY` or stop the model service, generate a summary, and confirm “AI service temporarily unavailable” plus deterministic fallback text appears while the event form remains usable.
+  - how I checked: the model and route tests verify deterministic fallback with a usable HTTP 200 response. The form has a separate readable error message for unexpected HTTP 500 responses. A current browser capture of the model failure state is still missing.
 - [x] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
   - how I checked: the create form displays “AI suggestion (not saved yet)” and does not overwrite or save the event description automatically.
 
