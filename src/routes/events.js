@@ -185,27 +185,19 @@ router.post('/api/events/generate-summary', async (req, res) => {
   }
 
   try {
-    const suggestion = await eventService.generateEventSummary(title, description);
-    const summary = typeof suggestion.summary === 'string' && suggestion.summary.trim()
-      ? suggestion.summary.trim()
-      : description || title;
+    const { summary, tags, source } = await eventService.generateEventSummary(title, description);
 
     res.json({
-      summary,
-      tags: Array.isArray(suggestion.tags) ? suggestion.tags : [],
-      source: suggestion.source === 'ai' ? 'ai' : 'fallback',
-      message: suggestion.source === 'fallback'
+      summary: summary.trim(),
+      tags,
+      source,
+      message: source === 'fallback'
         ? 'AI service temporarily unavailable'
         : null
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({
-      summary: description || title,
-      tags: ['fallback', 'default', 'heuristic'],
-      source: 'fallback',
-      message: 'AI service temporarily unavailable'
-    });
+    res.status(500).json({ error: 'AI service temporarily unavailable' });
   }
 });
 
